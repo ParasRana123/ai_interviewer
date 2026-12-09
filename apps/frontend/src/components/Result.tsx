@@ -248,7 +248,7 @@ export function Result() {
           </div>
           <div className="flex items-center gap-2">
             <Link
-              to="/"
+              to="/ai-interview"
               className="px-4 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors shadow-lg shadow-blue-500/20"
             >
               + Start New Interview
