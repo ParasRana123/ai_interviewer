@@ -14,6 +14,7 @@ import {
   BrainCircuit,
   Settings,
   Server,
+  ArrowLeft,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { BACKEND_URL, getBackendUrl } from "@/lib/config";
@@ -208,6 +209,18 @@ export function Form() {
 
   return (
     <div className="min-h-screen w-screen flex flex-col justify-center items-center p-4 bg-gradient-to-b from-background via-background/95 to-muted/20 relative">
+      {/* Back to Home */}
+      <div className="absolute top-4 left-4 sm:top-6 sm:left-6">
+        <button
+          onClick={() => navigate("/")}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border shadow-sm transition-all bg-card/80 hover:bg-card border-border text-muted-foreground hover:text-foreground"
+          title="Back to home"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Home</span>
+        </button>
+      </div>
+
       {/* Top Navigation / Backend Status Pill */}
       <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
         <button
