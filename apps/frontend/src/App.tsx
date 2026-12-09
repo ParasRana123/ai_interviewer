@@ -1,7 +1,8 @@
 import "../styles/globals.css";
 import { Show } from "@clerk/react";
 import { Toaster } from "sonner";
-import { BrowserRouter, Routes, Route } from "react-router";
+import { BrowserRouter, Routes, Route, Outlet } from "react-router";
+import { Navbar } from "./components/Navbar";
 import { Home } from "./components/Home";
 import { Landing } from "./components/Landing";
 import { Form } from "./components/Form";
@@ -11,29 +12,41 @@ import { ClerkProviderWithRouter } from "./components/auth/ClerkProviderWithRout
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { SignInPage, SignUpPage } from "./components/auth/AuthPage";
 
+/** Pages that show the top navbar. The live interview and its report stay full-screen. */
+function NavbarLayout() {
+  return (
+    <div className="min-h-screen w-full bg-gradient-to-b from-background via-background/95 to-muted/20">
+      <Navbar />
+      <Outlet />
+    </div>
+  );
+}
+
 export function App() {
   return (
     <BrowserRouter>
       <ClerkProviderWithRouter>
         <Routes>
-          <Route
-            path="/"
-            element={
-              <Show when="signed-in" fallback={<Landing />}>
-                <Home />
-              </Show>
-            }
-          />
-          <Route path="/sign-in/*" element={<SignInPage />} />
-          <Route path="/sign-up/*" element={<SignUpPage />} />
-          <Route
-            path="/ai-interview"
-            element={
-              <ProtectedRoute>
-                <Form />
-              </ProtectedRoute>
-            }
-          />
+          <Route element={<NavbarLayout />}>
+            <Route
+              path="/"
+              element={
+                <Show when="signed-in" fallback={<Landing />}>
+                  <Home />
+                </Show>
+              }
+            />
+            <Route path="/sign-in/*" element={<SignInPage />} />
+            <Route path="/sign-up/*" element={<SignUpPage />} />
+            <Route
+              path="/ai-interview"
+              element={
+                <ProtectedRoute>
+                  <Form />
+                </ProtectedRoute>
+              }
+            />
+          </Route>
           <Route
             path="/interview/:interviewId"
             element={

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { useUser } from "@clerk/react";
 import { toast } from "sonner";
 import {
   ArrowRight,
@@ -59,6 +60,8 @@ const OPTIONS: HomeOption[] = [
 
 export function Home() {
   const navigate = useNavigate();
+  const { user } = useUser();
+  const firstName = user?.firstName?.trim();
 
   function handleSelect(option: HomeOption) {
     if (option.path) {
@@ -69,7 +72,7 @@ export function Home() {
   }
 
   return (
-    <div className="min-h-screen w-screen flex flex-col justify-center items-center p-4 sm:p-8 bg-gradient-to-b from-background via-background/95 to-muted/20">
+    <div className="min-h-[calc(100vh-4rem)] w-full flex flex-col justify-center items-center p-4 sm:p-8 bg-gradient-to-b from-background via-background/95 to-muted/20">
       <div className="w-full max-w-5xl space-y-10">
         {/* Header */}
         <div className="text-center space-y-3">
@@ -78,7 +81,7 @@ export function Home() {
             <span>AI Career Toolkit</span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
-            Welcome back 👋
+            {firstName ? `Welcome back, ${firstName} 👋` : "Welcome back 👋"}
           </h1>
           <p className="text-sm sm:text-base text-muted-foreground max-w-xl mx-auto">
             What would you like to work on today? Pick a tool below to level up
