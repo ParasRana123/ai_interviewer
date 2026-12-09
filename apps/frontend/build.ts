@@ -131,6 +131,9 @@ const result = await Bun.build({
   sourcemap: "linked",
   define: {
     "process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV || "production"),
+    "process.env.BUN_PUBLIC_CLERK_PUBLISHABLE_KEY": JSON.stringify(
+      process.env.BUN_PUBLIC_CLERK_PUBLISHABLE_KEY || ""
+    ),
     "process.env.VITE_BACKEND_URL": JSON.stringify(
       process.env.VITE_BACKEND_URL ||
       process.env.REACT_APP_BACKEND_URL ||
