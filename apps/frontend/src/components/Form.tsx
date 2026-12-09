@@ -214,12 +214,12 @@ export function Form() {
           onClick={() => setIsSettingsOpen(true)}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border shadow-sm transition-all ${
             backendStatus === "not-found"
-              ? "bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20"
+              ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
               : "bg-card/80 hover:bg-card border-border text-muted-foreground hover:text-foreground"
           }`}
           title="Configure backend target URL"
         >
-          <Server className={`w-3.5 h-3.5 ${backendStatus === "not-found" ? "text-amber-400 animate-pulse" : "text-blue-500"}`} />
+          <Server className={`w-3.5 h-3.5 ${backendStatus === "not-found" ? "text-amber-600 dark:text-amber-400 animate-pulse" : "text-blue-500"}`} />
           <span className="hidden sm:inline">
             {backendStatus === "not-found" ? "Configure Render URL" : "Backend API"}
           </span>
@@ -249,18 +249,18 @@ export function Form() {
 
         {/* 404 Notice Banner */}
         {backendStatus === "not-found" && (
-          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs flex items-center justify-between gap-3 shadow-md animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 text-xs flex items-center justify-between gap-3 shadow-md animate-in fade-in slide-in-from-top-2 duration-200">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="leading-snug">
-                Backend 404 at <span className="font-mono text-amber-300 font-semibold">{currentBackendUrl}</span>
+                Backend 404 at <span className="font-mono text-amber-700 dark:text-amber-300 font-semibold">{currentBackendUrl}</span>
               </span>
             </div>
             <Button
               size="sm"
               variant="outline"
               onClick={() => setIsSettingsOpen(true)}
-              className="h-7 text-[11px] border-amber-500/40 text-amber-300 hover:bg-amber-500/20 shrink-0 font-medium"
+              className="h-7 text-[11px] border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 shrink-0 font-medium"
             >
               Set Render URL
             </Button>
@@ -296,7 +296,7 @@ export function Form() {
 
             {resume ? (
               <div className="flex flex-col items-center gap-3 w-full animate-in fade-in zoom-in duration-200">
-                <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center border border-emerald-500/20">
+                <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
                   <CheckCircle2 className="w-6 h-6" />
                 </div>
                 <div className="space-y-1 text-center max-w-full">
