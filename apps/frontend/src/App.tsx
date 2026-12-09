@@ -2,6 +2,7 @@ import "../styles/globals.css";
 import { Show } from "@clerk/react";
 import { Toaster } from "sonner";
 import { BrowserRouter, Routes, Route, Outlet } from "react-router";
+import { ThemeProvider, useTheme } from "./lib/theme";
 import { Navbar } from "./components/Navbar";
 import { Home } from "./components/Home";
 import { Landing } from "./components/Landing";
@@ -22,51 +23,58 @@ function NavbarLayout() {
   );
 }
 
+function ThemedToaster() {
+  const { theme } = useTheme();
+  return <Toaster theme={theme} />;
+}
+
 export function App() {
   return (
-    <BrowserRouter>
-      <ClerkProviderWithRouter>
-        <Routes>
-          <Route element={<NavbarLayout />}>
+    <ThemeProvider>
+      <BrowserRouter>
+        <ClerkProviderWithRouter>
+          <Routes>
+            <Route element={<NavbarLayout />}>
+              <Route
+                path="/"
+                element={
+                  <Show when="signed-in" fallback={<Landing />}>
+                    <Home />
+                  </Show>
+                }
+              />
+              <Route path="/sign-in/*" element={<SignInPage />} />
+              <Route path="/sign-up/*" element={<SignUpPage />} />
+              <Route
+                path="/ai-interview"
+                element={
+                  <ProtectedRoute>
+                    <Form />
+                  </ProtectedRoute>
+                }
+              />
+            </Route>
             <Route
-              path="/"
-              element={
-                <Show when="signed-in" fallback={<Landing />}>
-                  <Home />
-                </Show>
-              }
-            />
-            <Route path="/sign-in/*" element={<SignInPage />} />
-            <Route path="/sign-up/*" element={<SignUpPage />} />
-            <Route
-              path="/ai-interview"
+              path="/interview/:interviewId"
               element={
                 <ProtectedRoute>
-                  <Form />
+                  <Interview />
                 </ProtectedRoute>
               }
             />
-          </Route>
-          <Route
-            path="/interview/:interviewId"
-            element={
-              <ProtectedRoute>
-                <Interview />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/result/:interviewId"
-            element={
-              <ProtectedRoute>
-                <Result />
-              </ProtectedRoute>
-            }
-          />
-        </Routes>
-      </ClerkProviderWithRouter>
-      <Toaster />
-    </BrowserRouter>
+            <Route
+              path="/result/:interviewId"
+              element={
+                <ProtectedRoute>
+                  <Result />
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </ClerkProviderWithRouter>
+        <ThemedToaster />
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }
 
