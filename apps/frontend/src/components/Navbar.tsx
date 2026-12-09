@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link, NavLink } from "react-router";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/react";
 import { toast } from "sonner";
-import { BrainCircuit, Menu, X } from "lucide-react";
+import { BrainCircuit, Menu, Moon, Sun, X } from "lucide-react";
+import { useTheme } from "@/lib/theme";
 import { Button } from "./ui/button";
 
 type NavItem = { label: string; to?: string };
@@ -25,6 +26,8 @@ function comingSoon(label: string) {
 
 export function Navbar() {
   const [open, setOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
+  const isDark = theme === "dark";
   const close = () => setOpen(false);
 
   const renderItem = (item: NavItem, mobile = false) => {
@@ -77,6 +80,16 @@ export function Navbar() {
 
         {/* Auth actions */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
+
           <Show when="signed-out">
             <SignInButton mode="modal">
               <Button variant="ghost" size="sm">Sign in</Button>

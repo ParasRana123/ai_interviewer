@@ -3,6 +3,35 @@ import { ClerkProvider } from "@clerk/react";
 import { useNavigate } from "react-router";
 import { KeyRound } from "lucide-react";
 import { CLERK_PUBLISHABLE_KEY } from "@/lib/clerk";
+import { useTheme, type Theme } from "@/lib/theme";
+
+/** Clerk widget colours, matched to the app's light/dark tokens in styles/globals.css. */
+const CLERK_VARIABLES: Record<Theme, Record<string, string>> = {
+  light: {
+    colorBackground: "hsl(0 0% 100%)",
+    colorForeground: "hsl(240 10% 3.9%)",
+    colorMutedForeground: "hsl(240 3.8% 46.1%)",
+    colorMuted: "hsl(240 4.8% 95.9%)",
+    colorPrimary: "hsl(240 5.9% 10%)",
+    colorPrimaryForeground: "hsl(0 0% 98%)",
+    colorInput: "hsl(0 0% 100%)",
+    colorInputForeground: "hsl(240 10% 3.9%)",
+    colorBorder: "hsl(240 5.9% 90%)",
+    colorNeutral: "hsl(240 10% 3.9%)",
+  },
+  dark: {
+    colorBackground: "hsl(240 10% 6%)",
+    colorForeground: "hsl(0 0% 98%)",
+    colorMutedForeground: "hsl(240 5% 64.9%)",
+    colorMuted: "hsl(240 3.7% 15.9%)",
+    colorPrimary: "hsl(0 0% 98%)",
+    colorPrimaryForeground: "hsl(240 5.9% 10%)",
+    colorInput: "hsl(240 3.7% 15.9%)",
+    colorInputForeground: "hsl(0 0% 98%)",
+    colorBorder: "hsl(240 3.7% 20%)",
+    colorNeutral: "hsl(0 0% 98%)",
+  },
+};
 
 /**
  * Wraps the app in Clerk and hands it react-router's navigate function,
@@ -11,6 +40,7 @@ import { CLERK_PUBLISHABLE_KEY } from "@/lib/clerk";
  */
 export function ClerkProviderWithRouter({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const { theme } = useTheme();
 
   if (!CLERK_PUBLISHABLE_KEY) {
     return <MissingClerkKey />;
@@ -26,6 +56,7 @@ export function ClerkProviderWithRouter({ children }: { children: ReactNode }) {
       signInFallbackRedirectUrl="/"
       signUpFallbackRedirectUrl="/"
       afterSignOutUrl="/"
+      appearance={{ variables: CLERK_VARIABLES[theme] }}
     >
       {children}
     </ClerkProvider>
