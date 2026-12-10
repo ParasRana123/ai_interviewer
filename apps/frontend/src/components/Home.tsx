@@ -6,6 +6,7 @@ import {
   Flame,
   Mic,
   Sparkles,
+  UserCircle2,
   Wand2,
   type LucideIcon,
 } from "lucide-react";
@@ -129,6 +130,31 @@ export function Home() {
             );
           })}
         </div>
+
+        {/* Profile Quick Access */}
+        <button
+          type="button"
+          onClick={() => navigate("/profile")}
+          className="group w-full text-left bg-card border rounded-2xl p-5 shadow-sm transition-all duration-200 hover:border-primary/40 hover:shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl border bg-primary/10 text-primary border-primary/20 flex items-center justify-center shrink-0">
+              <UserCircle2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                Your Candidate Profile
+              </h2>
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                Upload your resume once to auto-extract education, work experience, projects, and skills.
+              </p>
+            </div>
+          </div>
+          <div className="inline-flex items-center gap-1.5 text-sm font-medium text-primary shrink-0">
+            <span>Manage profile</span>
+            <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+          </div>
+        </button>
 
         <p className="text-center text-xs text-muted-foreground">
           Your resume is processed securely and only used to personalise your

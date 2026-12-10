@@ -7,6 +7,7 @@ import { Navbar } from "./components/Navbar";
 import { Home } from "./components/Home";
 import { Landing } from "./components/Landing";
 import { Form } from "./components/Form";
+import { Profile } from "./components/Profile";
 import { Result } from "./components/Result";
 import { Interview } from "./components/Interview";
 import { ClerkProviderWithRouter } from "./components/auth/ClerkProviderWithRouter";
@@ -50,6 +51,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <Form />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <ProtectedRoute>
+                    <Profile />
                   </ProtectedRoute>
                 }
               />

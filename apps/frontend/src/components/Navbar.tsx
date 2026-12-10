@@ -13,6 +13,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Roast My Resume" },
   { label: "Improve My Resume" },
   { label: "AI Interview", to: "/ai-interview" },
+  { label: "Profile", to: "/profile" },
 ];
 
 const linkBase =
