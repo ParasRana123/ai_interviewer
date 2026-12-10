@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import resumeRouter from "./routes/resume";
+import profileRouter from "./routes/profile";
 
 const app = express();
 
@@ -87,8 +88,11 @@ app.get("/api/v1/health", healthHandler);
 
 // API Routes (Mounted on multiple standard path prefixes to prevent 404s across proxies and direct callers)
 app.use("/api/v1", resumeRouter);
+app.use("/api/v1", profileRouter);
 app.use("/api", resumeRouter);
+app.use("/api", profileRouter);
 app.use("/", resumeRouter);
+app.use("/", profileRouter);
 
 // Express 5 compatible 404 handler (without invalid wildcard strings)
 app.use((_req, res) => {
