@@ -1,21 +1,25 @@
 import React, { useRef, useState } from "react";
 import { toast } from "sonner";
-import { FileText, Loader2, Sparkles, UploadCloud } from "lucide-react";
+import { FileText, Loader2, Trash2, UploadCloud } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface ProfileResumeUploadProps {
-  roleLabel?: string;
+  resumeLabel: string;
   currentResumeName: string | null;
   uploading: boolean;
+  removing?: boolean;
   onUploadFile: (file: File) => Promise<void>;
+  onRemoveResume?: () => Promise<void>;
 }
 
 export function ProfileResumeUpload({
-  roleLabel,
+  resumeLabel,
   currentResumeName,
   uploading,
+  removing = false,
   onUploadFile,
+  onRemoveResume,
 }: ProfileResumeUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -34,27 +38,44 @@ export function ProfileResumeUpload({
   }
 
   return (
-    <Card className="rounded-2xl shadow-md">
-      <CardHeader>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <Card className="rounded-2xl shadow-sm">
+      <CardHeader className="pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
-              <span>
-                {roleLabel
-                  ? `Upload Resume for ${roleLabel}`
-                  : "Upload Resume to Auto-Fill Profile"}
-              </span>
+            <CardTitle className="text-base font-semibold">
+              {currentResumeName ? resumeLabel : `Upload ${resumeLabel}`}
             </CardTitle>
-            <CardDescription className="mt-1">
-              Upload your PDF resume and AI will extract your contact details, summary, education,
-              work experience, projects, skills, and achievements.
+            <CardDescription className="mt-1 text-xs sm:text-sm">
+              {currentResumeName
+                ? "Your extracted education, work experience, projects, and skills are shown below."
+                : `Upload your ${resumeLabel} PDF to automatically extract education, work experience, projects, and skills.`}
             </CardDescription>
           </div>
+
           {currentResumeName && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-              <FileText className="w-3.5 h-3.5" />
-              <span className="max-w-[200px] truncate">{currentResumeName}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                <FileText className="w-3.5 h-3.5" />
+                <span className="max-w-[180px] truncate">{currentResumeName}</span>
+              </div>
+              {onRemoveResume && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={removing || uploading}
+                  onClick={() => void onRemoveResume()}
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive gap-1"
+                  title={`Remove ${resumeLabel}`}
+                >
+                  {removing ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>Remove</span>
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -78,12 +99,12 @@ export function ProfileResumeUpload({
             }
           }}
           onClick={() => !uploading && fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-xl p-6 text-center transition-all flex flex-col sm:flex-row items-center justify-between gap-4 ${
+          className={`border-2 border-dashed rounded-xl p-5 text-center transition-all flex flex-col sm:flex-row items-center justify-between gap-4 ${
             uploading
               ? "border-primary/40 bg-primary/5 cursor-wait"
               : isDragging
-              ? "border-primary bg-primary/5 scale-[1.005] cursor-pointer"
-              : "border-border hover:border-primary/50 hover:bg-muted/40 cursor-pointer"
+              ? "border-primary bg-primary/5 cursor-pointer"
+              : "border-border hover:border-primary/50 hover:bg-muted/30 cursor-pointer"
           }`}
         >
           <input
@@ -99,8 +120,8 @@ export function ProfileResumeUpload({
             }}
           />
 
-          <div className="flex items-center gap-4 text-left">
-            <div className="w-11 h-11 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-3.5 text-left">
+            <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
               {uploading ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
@@ -110,13 +131,15 @@ export function ProfileResumeUpload({
             <div>
               <p className="text-sm font-medium text-foreground">
                 {uploading
-                  ? "Extracting resume details with Gemini AI..."
-                  : "Drag & drop your resume PDF here, or click to browse"}
+                  ? `Extracting ${resumeLabel}...`
+                  : currentResumeName
+                  ? `Drop a new PDF here to replace ${resumeLabel}`
+                  : `Drop your ${resumeLabel} PDF here, or click to browse`}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {uploading
-                  ? "Populating Education, Work Experience, Projects, Skills & Summary"
-                  : "Supports PDF files up to 10MB. You can review and edit all extracted fields below."}
+                  ? "Parsing education, work experience, projects, skills & summary"
+                  : "PDF up to 10MB"}
               </p>
             </div>
           </div>
@@ -132,7 +155,7 @@ export function ProfileResumeUpload({
             }}
             className="shrink-0"
           >
-            {uploading ? "Extracting..." : currentResumeName ? "Replace Resume" : "Choose PDF"}
+            {uploading ? "Extracting..." : currentResumeName ? "Replace PDF" : "Upload PDF"}
           </Button>
         </div>
       </CardContent>
