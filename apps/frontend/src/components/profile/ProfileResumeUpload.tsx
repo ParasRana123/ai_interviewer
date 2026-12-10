@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface ProfileResumeUploadProps {
+  roleLabel?: string;
   currentResumeName: string | null;
   uploading: boolean;
   onUploadFile: (file: File) => Promise<void>;
 }
 
 export function ProfileResumeUpload({
+  roleLabel,
   currentResumeName,
   uploading,
   onUploadFile,
@@ -38,7 +40,11 @@ export function ProfileResumeUpload({
           <div>
             <CardTitle className="text-lg flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-primary" />
-              <span>Upload Resume to Auto-Fill Profile</span>
+              <span>
+                {roleLabel
+                  ? `Upload Resume for ${roleLabel}`
+                  : "Upload Resume to Auto-Fill Profile"}
+              </span>
             </CardTitle>
             <CardDescription className="mt-1">
               Upload your PDF resume and AI will extract your contact details, summary, education,
