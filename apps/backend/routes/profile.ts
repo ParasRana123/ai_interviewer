@@ -1,9 +1,10 @@
 import express from "express";
 import multer from "multer";
-import { ProfilePayloadSchema } from "../types/resume.schema";
+import { ProfilePayloadSchema, ProfileRoleSchema } from "../types/resume.schema";
 import {
+  deleteProfileByUserIdAndRole,
   extractProfileFromResumeBuffer,
-  getProfileByUserId,
+  getProfilesByUserId,
   upsertProfile,
 } from "../services/profile.service";
 
@@ -21,10 +22,17 @@ router.get("/profile/:userId", async (req, res) => {
       return res.status(400).json({ success: false, error: "Missing userId parameter" });
     }
 
-    const profile = await getProfileByUserId(userId.trim());
+    const profiles = await getProfilesByUserId(userId.trim());
+    const requestedRoleParam = typeof req.query?.role === "string" ? req.query.role.trim() : "";
+    const parsedRole = requestedRoleParam ? ProfileRoleSchema.safeParse(requestedRoleParam) : null;
+    const activeProfile = parsedRole?.success
+      ? profiles[parsedRole.data]
+      : profiles.SDE ?? profiles.ML ?? profiles.DATA_ENGINEER ?? null;
+
     return res.status(200).json({
       success: true,
-      profile,
+      profile: activeProfile,
+      profiles,
     });
   } catch (error: any) {
     console.error("Error fetching profile:", error);
@@ -60,6 +68,32 @@ router.put("/profile", async (req, res) => {
   }
 });
 
+router.delete("/profile/:userId/:role", async (req, res) => {
+  try {
+    const { userId, role } = req.params;
+    if (!userId || !userId.trim()) {
+      return res.status(400).json({ success: false, error: "Missing userId parameter" });
+    }
+
+    const parsedRole = ProfileRoleSchema.safeParse(role);
+    if (!parsedRole.success) {
+      return res.status(400).json({ success: false, error: "Invalid profile role" });
+    }
+
+    const deleted = await deleteProfileByUserIdAndRole(userId.trim(), parsedRole.data);
+    return res.status(200).json({
+      success: true,
+      deleted,
+    });
+  } catch (error: any) {
+    console.error("Error deleting role profile:", error);
+    return res.status(500).json({
+      success: false,
+      error: error?.message || "Failed to delete role profile",
+    });
+  }
+});
+
 router.post("/profile/upload-resume", upload.single("resume"), async (req, res) => {
   try {
     if (!req.file) {
@@ -70,14 +104,25 @@ router.post("/profile/upload-resume", upload.single("resume"), async (req, res) 
     }
 
     const userId = typeof req.body?.userId === "string" ? req.body.userId.trim() : undefined;
+    const rawRole = typeof req.body?.role === "string" ? req.body.role.trim() : "SDE";
+    const parsedRole = ProfileRoleSchema.safeParse(rawRole);
+    if (!parsedRole.success) {
+      return res.status(400).json({
+        success: false,
+        error: "Invalid profile role. Expected SDE, ML, or DATA_ENGINEER.",
+      });
+    }
+
     const extracted = await extractProfileFromResumeBuffer(
       req.file.buffer,
       req.file.originalname || "resume.pdf",
-      userId || undefined
+      userId || undefined,
+      parsedRole.data
     );
 
     return res.status(200).json({
       success: true,
+      role: parsedRole.data,
       data: extracted,
     });
   } catch (error: any) {

@@ -1,7 +1,7 @@
 import { prisma } from "../prisma/db";
 import { extractText } from "./pdf.service";
 import { parseResume } from "./llm.service";
-import type { ProfilePayload } from "../types/resume.schema";
+import { PROFILE_ROLES, type ProfilePayload, type ProfileRole } from "../types/resume.schema";
 
 export interface ProfileEducation {
   school: string;
@@ -33,6 +33,7 @@ export interface ProfileProject {
 export interface ProfileRecord {
   id?: string;
   userId: string;
+  role: ProfileRole;
   fullName: string;
   email: string;
   phone: string;
@@ -48,6 +49,8 @@ export interface ProfileRecord {
   achievements: string[];
   updatedAt?: Date | string;
 }
+
+export type ProfileMap = Record<ProfileRole, ProfileRecord | null>;
 
 function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -92,10 +95,18 @@ function asProjectArray(value: unknown): ProfileProject[] {
   }));
 }
 
+function normalizeRole(role: unknown): ProfileRole {
+  if (role === "ML" || role === "DATA_ENGINEER" || role === "SDE") {
+    return role;
+  }
+  return "SDE";
+}
+
 export function formatProfileRecord(row: any): ProfileRecord {
   return {
     id: row.id,
     userId: row.userId,
+    role: normalizeRole(row.role),
     fullName: row.fullName ?? "",
     email: row.email ?? "",
     phone: row.phone ?? "",
@@ -113,16 +124,49 @@ export function formatProfileRecord(row: any): ProfileRecord {
   };
 }
 
-export async function getProfileByUserId(userId: string): Promise<ProfileRecord | null> {
-  const row = await prisma.profile.findUnique({ where: { userId } });
+export async function getProfilesByUserId(userId: string): Promise<ProfileMap> {
+  const rows = await prisma.profile.findMany({ where: { userId } });
+  const map: ProfileMap = {
+    SDE: null,
+    ML: null,
+    DATA_ENGINEER: null,
+  };
+  for (const row of rows) {
+    const formatted = formatProfileRecord(row);
+    if (PROFILE_ROLES.includes(formatted.role)) {
+      map[formatted.role] = formatted;
+    }
+  }
+  return map;
+}
+
+export async function getProfileByUserId(
+  userId: string,
+  role: ProfileRole = "SDE"
+): Promise<ProfileRecord | null> {
+  const row = await prisma.profile.findUnique({
+    where: { userId_role: { userId, role } },
+  });
   return row ? formatProfileRecord(row) : null;
 }
 
+export async function deleteProfileByUserIdAndRole(
+  userId: string,
+  role: ProfileRole
+): Promise<boolean> {
+  const result = await prisma.profile.deleteMany({
+    where: { userId, role },
+  });
+  return result.count > 0;
+}
+
 export async function upsertProfile(payload: ProfilePayload): Promise<ProfileRecord> {
+  const role = normalizeRole(payload.role);
   const row = await prisma.profile.upsert({
-    where: { userId: payload.userId },
+    where: { userId_role: { userId: payload.userId, role } },
     create: {
       userId: payload.userId,
+      role,
       fullName: payload.fullName.trim() || null,
       email: payload.email.trim() || null,
       phone: payload.phone.trim() || null,
@@ -160,7 +204,8 @@ export async function upsertProfile(payload: ProfilePayload): Promise<ProfileRec
 export async function extractProfileFromResumeBuffer(
   fileBuffer: Buffer,
   originalName: string,
-  userId?: string
+  userId?: string,
+  role: ProfileRole = "SDE"
 ): Promise<Omit<ProfileRecord, "userId"> & { userId?: string }> {
   let resumeText = "";
   try {
@@ -179,6 +224,7 @@ export async function extractProfileFromResumeBuffer(
     parsed.name && parsed.name !== "Candidate" ? parsed.name.trim() : "";
 
   const extractedData = {
+    role,
     fullName: extractedName,
     email: parsed.email ? String(parsed.email).trim() : "",
     phone: parsed.phone ? String(parsed.phone).trim() : "",
@@ -198,9 +244,10 @@ export async function extractProfileFromResumeBuffer(
     return extractedData;
   }
 
-  const existing = await getProfileByUserId(userId);
+  const existing = await getProfileByUserId(userId, role);
   const merged: ProfilePayload = {
     userId,
+    role,
     fullName: extractedData.fullName || existing?.fullName || "",
     email: extractedData.email || existing?.email || "",
     phone: extractedData.phone || existing?.phone || "",

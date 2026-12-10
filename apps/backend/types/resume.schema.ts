@@ -154,8 +154,13 @@ export const ProfileProjectInputSchema = z.object({
   techStack: z.array(z.string()).default([]),
 });
 
+export const PROFILE_ROLES = ["SDE", "ML", "DATA_ENGINEER"] as const;
+export const ProfileRoleSchema = z.enum(PROFILE_ROLES);
+export type ProfileRole = z.infer<typeof ProfileRoleSchema>;
+
 export const ProfilePayloadSchema = z.object({
   userId: z.string().min(1, "userId is required"),
+  role: ProfileRoleSchema.default("SDE"),
   fullName: z.string().optional().default(""),
   email: z.string().optional().default(""),
   phone: z.string().optional().default(""),

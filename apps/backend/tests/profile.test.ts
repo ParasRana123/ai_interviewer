@@ -95,9 +95,10 @@ describe("Profile Resume Extraction & Validation", () => {
     });
   });
 
-  it("should validate a complete profile payload with Zod", () => {
+  it("should validate a complete profile payload with role and Zod", () => {
     const result = ProfilePayloadSchema.safeParse({
       userId: "user_123",
+      role: "ML",
       fullName: "Paras Rana",
       email: "paras@example.com",
       phone: "+91 9999999999",
@@ -176,6 +177,7 @@ Led backend architecture.
     const formatted = formatProfileRecord({
       id: "prof_1",
       userId: "user_1",
+      role: "DATA_ENGINEER",
       fullName: null,
       email: "user@example.com",
       phone: null,
@@ -191,6 +193,7 @@ Led backend architecture.
       achievements: null,
     });
 
+    expect(formatted.role).toBe("DATA_ENGINEER");
     expect(formatted.fullName).toBe("");
     expect(formatted.education[0]?.school).toBe("MIT");
     expect(formatted.education[0]?.gpa).toBe("4.0");
