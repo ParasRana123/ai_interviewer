@@ -1,3 +1,33 @@
+export type ProfileRole = "SDE" | "ML" | "DATA_ENGINEER";
+
+export interface ProfileRoleMeta {
+  id: ProfileRole;
+  label: string;
+  resumeLabel: string;
+  description: string;
+}
+
+export const PROFILE_ROLE_OPTIONS: ProfileRoleMeta[] = [
+  {
+    id: "SDE",
+    label: "SDE Profile",
+    resumeLabel: "SDE Resume",
+    description: "Software Development & Full-Stack Engineering",
+  },
+  {
+    id: "ML",
+    label: "ML Profile",
+    resumeLabel: "ML Resume",
+    description: "Machine Learning, AI & Deep Learning",
+  },
+  {
+    id: "DATA_ENGINEER",
+    label: "Data Engineer",
+    resumeLabel: "Data Engineer Resume",
+    description: "Data Pipelines, Warehousing & Distributed ETL",
+  },
+];
+
 export interface EducationEntry {
   school: string;
   degree: string;
@@ -26,7 +56,9 @@ export interface ProjectEntry {
 }
 
 export interface UserProfile {
+  id?: string;
   userId: string;
+  role: ProfileRole;
   fullName: string;
   email: string;
   phone: string;
@@ -42,6 +74,8 @@ export interface UserProfile {
   achievements: string[];
   updatedAt?: string;
 }
+
+export type ProfileMap = Record<ProfileRole, UserProfile | null>;
 
 export function createEmptyEducation(): EducationEntry {
   return {
@@ -78,10 +112,12 @@ export function createEmptyProject(): ProjectEntry {
 
 export function createEmptyProfile(
   userId: string,
+  role: ProfileRole = "SDE",
   defaults?: { fullName?: string; email?: string }
 ): UserProfile {
   return {
     userId,
+    role,
     fullName: defaults?.fullName ?? "",
     email: defaults?.email ?? "",
     phone: "",
@@ -96,4 +132,20 @@ export function createEmptyProfile(
     skills: [],
     achievements: [],
   };
+}
+
+export function isRoleProfileConfigured(profile: UserProfile | null | undefined): boolean {
+  if (!profile) return false;
+  return Boolean(
+    profile.id ||
+      profile.resumeFileName ||
+      profile.professionalSummary.trim() ||
+      profile.phone.trim() ||
+      profile.linkedinUrl.trim() ||
+      profile.education.length > 0 ||
+      profile.experience.length > 0 ||
+      profile.projects.length > 0 ||
+      profile.skills.length > 0 ||
+      profile.achievements.length > 0
+  );
 }
