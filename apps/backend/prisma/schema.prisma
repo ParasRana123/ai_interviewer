@@ -54,9 +54,16 @@ enum  MessageRole {
   ASSISTANT
 }
 
+enum ProfileRole {
+  SDE
+  ML
+  DATA_ENGINEER
+}
+
 model Profile {
-  id                  String   @id @default(uuid())
-  userId              String   @unique
+  id                  String      @id @default(uuid())
+  userId              String
+  role                ProfileRole @default(SDE)
   fullName            String?
   email               String?
   phone               String?
@@ -70,6 +77,8 @@ model Profile {
   projects            Json?
   skills              Json?
   achievements        Json?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@unique([userId, role])
 }
