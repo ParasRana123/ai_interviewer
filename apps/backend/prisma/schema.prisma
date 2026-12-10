@@ -53,3 +53,23 @@ enum  MessageRole {
   USER
   ASSISTANT
 }
+
+model Profile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  fullName            String?
+  email               String?
+  phone               String?
+  linkedinUrl         String?
+  githubUrl           String?
+  portfolioUrl        String?
+  professionalSummary String?
+  resumeFileName      String?
+  education           Json?
+  experience          Json?
+  projects            Json?
+  skills              Json?
+  achievements        Json?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
