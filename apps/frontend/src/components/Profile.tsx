@@ -3,14 +3,12 @@ import { useUser } from "@clerk/react";
 import { toast } from "sonner";
 import {
   CheckCircle2,
-  Copy,
   Globe,
   Linkedin,
   Loader2,
   Mail,
   Phone,
   Save,
-  Trash2,
   User,
 } from "lucide-react";
 import { Button } from "./ui/button";
@@ -18,7 +16,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { ProfileRoleNavbar } from "./profile/ProfileRoleNavbar";
-import { MultiResumeQuickUpload } from "./profile/MultiResumeQuickUpload";
 import { ProfileResumeUpload } from "./profile/ProfileResumeUpload";
 import { EducationSection } from "./profile/EducationSection";
 import { ExperienceSection } from "./profile/ExperienceSection";
@@ -34,14 +31,23 @@ import {
 import {
   PROFILE_ROLE_OPTIONS,
   createEmptyProfile,
-  isRoleProfileConfigured,
   type ProfileMap,
   type ProfileRole,
   type UserProfile,
 } from "@/types/profile";
 
+interface PersonalInfo {
+  fullName: string;
+  email: string;
+  phone: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  portfolioUrl: string;
+  professionalSummary: string;
+}
+
 const summaryTextareaClasses =
-  "border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground ring-ring/10 dark:ring-ring/20 outline-ring/50 flex min-h-[110px] w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-1 disabled:cursor-not-allowed disabled:opacity-50";
+  "border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground ring-ring/10 dark:ring-ring/20 outline-ring/50 flex min-h-[104px] w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-1 disabled:cursor-not-allowed disabled:opacity-50";
 
 const EMPTY_ROLE_FLAGS: Record<ProfileRole, boolean> = {
   SDE: false,
@@ -49,9 +55,36 @@ const EMPTY_ROLE_FLAGS: Record<ProfileRole, boolean> = {
   DATA_ENGINEER: false,
 };
 
+function extractPersonalInfo(profiles: ProfileMap, defaults: { fullName: string; email: string }): PersonalInfo {
+  const ordered = [profiles.SDE, profiles.ML, profiles.DATA_ENGINEER].filter(
+    (p): p is UserProfile => Boolean(p)
+  );
+  const firstWith = (picker: (p: UserProfile) => string) =>
+    ordered.map(picker).find((v) => v.trim().length > 0)?.trim() || "";
+
+  return {
+    fullName: firstWith((p) => p.fullName) || defaults.fullName,
+    email: firstWith((p) => p.email) || defaults.email,
+    phone: firstWith((p) => p.phone),
+    linkedinUrl: firstWith((p) => p.linkedinUrl),
+    githubUrl: firstWith((p) => p.githubUrl),
+    portfolioUrl: firstWith((p) => p.portfolioUrl),
+    professionalSummary: firstWith((p) => p.professionalSummary),
+  };
+}
+
 export function Profile() {
   const { user, isLoaded } = useUser();
   const [activeRole, setActiveRole] = useState<ProfileRole>("SDE");
+  const [personalInfo, setPersonalInfo] = useState<PersonalInfo>({
+    fullName: "",
+    email: "",
+    phone: "",
+    linkedinUrl: "",
+    githubUrl: "",
+    portfolioUrl: "",
+    professionalSummary: "",
+  });
   const [profiles, setProfiles] = useState<ProfileMap>({
     SDE: null,
     ML: null,
@@ -61,11 +94,9 @@ export function Profile() {
   const [uploadingRoles, setUploadingRoles] = useState<Record<ProfileRole, boolean>>({
     ...EMPTY_ROLE_FLAGS,
   });
-  const [dirtyRoles, setDirtyRoles] = useState<Record<ProfileRole, boolean>>({
-    ...EMPTY_ROLE_FLAGS,
-  });
+  const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   const clerkDefaults = useMemo(
     () => ({
@@ -83,48 +114,31 @@ export function Profile() {
     fetchAllProfiles(user.id)
       .then(({ profiles: loaded, fromCache }) => {
         if (!active) return;
-        const normalized: ProfileMap = {
-          SDE: loaded.SDE
-            ? {
-                ...createEmptyProfile(user.id, "SDE", clerkDefaults),
-                ...loaded.SDE,
-                fullName: loaded.SDE.fullName || clerkDefaults.fullName,
-                email: loaded.SDE.email || clerkDefaults.email,
-              }
-            : null,
-          ML: loaded.ML
-            ? {
-                ...createEmptyProfile(user.id, "ML", clerkDefaults),
-                ...loaded.ML,
-                fullName: loaded.ML.fullName || clerkDefaults.fullName,
-                email: loaded.ML.email || clerkDefaults.email,
-              }
-            : null,
-          DATA_ENGINEER: loaded.DATA_ENGINEER
-            ? {
-                ...createEmptyProfile(user.id, "DATA_ENGINEER", clerkDefaults),
-                ...loaded.DATA_ENGINEER,
-                fullName: loaded.DATA_ENGINEER.fullName || clerkDefaults.fullName,
-                email: loaded.DATA_ENGINEER.email || clerkDefaults.email,
-              }
-            : null,
-        };
+        setProfiles(loaded);
+        setPersonalInfo(extractPersonalInfo(loaded, clerkDefaults));
 
-        setProfiles(normalized);
-
-        // Focus the first configured role if SDE isn't configured yet
-        if (!normalized.SDE) {
-          if (normalized.ML) setActiveRole("ML");
-          else if (normalized.DATA_ENGINEER) setActiveRole("DATA_ENGINEER");
+        // Focus first tab that has an uploaded resume (defaulting to SDE)
+        if (!loaded.SDE?.resumeFileName) {
+          if (loaded.ML?.resumeFileName) setActiveRole("ML");
+          else if (loaded.DATA_ENGINEER?.resumeFileName) setActiveRole("DATA_ENGINEER");
         }
 
         if (fromCache) {
-          toast.info("Loaded your locally saved profiles while backend reconnects.");
+          toast.info("Loaded your locally saved profile while backend reconnects.");
         }
       })
       .catch(() => {
         if (!active) return;
         setProfiles({ SDE: null, ML: null, DATA_ENGINEER: null });
+        setPersonalInfo({
+          fullName: clerkDefaults.fullName,
+          email: clerkDefaults.email,
+          phone: "",
+          linkedinUrl: "",
+          githubUrl: "",
+          portfolioUrl: "",
+          professionalSummary: "",
+        });
       })
       .finally(() => {
         if (active) setLoadingProfiles(false);
@@ -137,19 +151,18 @@ export function Profile() {
 
   const activeRoleMeta =
     PROFILE_ROLE_OPTIONS.find((item) => item.id === activeRole) ?? PROFILE_ROLE_OPTIONS[0]!;
+  const activeRoleProfile = profiles[activeRole];
+  const hasUploadedResume = Boolean(activeRoleProfile?.resumeFileName);
 
-  const activeProfile: UserProfile =
-    profiles[activeRole] ?? createEmptyProfile(user?.id || "", activeRole, clerkDefaults);
+  function updatePersonalField<K extends keyof PersonalInfo>(field: K, value: PersonalInfo[K]) {
+    setPersonalInfo((prev) => ({ ...prev, [field]: value }));
+    setDirty(true);
+  }
 
-  const otherConfiguredProfile = PROFILE_ROLE_OPTIONS.map((opt) => profiles[opt.id]).find(
-    (p): p is UserProfile => Boolean(p && p.role !== activeRole && isRoleProfileConfigured(p))
-  );
-
-  const configuredCount = PROFILE_ROLE_OPTIONS.filter((opt) =>
-    isRoleProfileConfigured(profiles[opt.id])
-  ).length;
-
-  function updateField<K extends keyof UserProfile>(field: K, value: UserProfile[K]) {
+  function updateRoleSectionField<K extends "education" | "experience" | "projects" | "skills" | "achievements">(
+    field: K,
+    value: UserProfile[K]
+  ) {
     setProfiles((prev) => {
       const current =
         prev[activeRole] ?? createEmptyProfile(user?.id || "", activeRole, clerkDefaults);
@@ -157,37 +170,14 @@ export function Profile() {
         ...prev,
         [activeRole]: {
           ...current,
+          ...personalInfo,
           userId: user?.id || current.userId,
           role: activeRole,
           [field]: value,
         },
       };
     });
-    setDirtyRoles((prev) => ({ ...prev, [activeRole]: true }));
-  }
-
-  function handleCopyBasicDetailsFromOtherRole() {
-    if (!otherConfiguredProfile) return;
-    setProfiles((prev) => {
-      const current =
-        prev[activeRole] ?? createEmptyProfile(user?.id || "", activeRole, clerkDefaults);
-      return {
-        ...prev,
-        [activeRole]: {
-          ...current,
-          fullName: current.fullName || otherConfiguredProfile.fullName,
-          email: current.email || otherConfiguredProfile.email,
-          phone: current.phone || otherConfiguredProfile.phone,
-          linkedinUrl: current.linkedinUrl || otherConfiguredProfile.linkedinUrl,
-          githubUrl: current.githubUrl || otherConfiguredProfile.githubUrl,
-          portfolioUrl: current.portfolioUrl || otherConfiguredProfile.portfolioUrl,
-          education:
-            current.education.length > 0 ? current.education : otherConfiguredProfile.education,
-        },
-      };
-    });
-    setDirtyRoles((prev) => ({ ...prev, [activeRole]: true }));
-    toast.success(`Copied contact & education details into ${activeRoleMeta.label}.`);
+    setDirty(true);
   }
 
   async function handleResumeUploadForRole(role: ProfileRole, file: File) {
@@ -198,20 +188,26 @@ export function Profile() {
     try {
       const extracted = await uploadResumeForProfile(file, user?.id, role);
 
+      const nextPersonal: PersonalInfo = {
+        fullName: personalInfo.fullName || extracted.fullName || "",
+        email: personalInfo.email || extracted.email || "",
+        phone: personalInfo.phone || extracted.phone || "",
+        linkedinUrl: personalInfo.linkedinUrl || extracted.linkedinUrl || "",
+        githubUrl: personalInfo.githubUrl || extracted.githubUrl || "",
+        portfolioUrl: personalInfo.portfolioUrl || extracted.portfolioUrl || "",
+        professionalSummary:
+          personalInfo.professionalSummary || extracted.professionalSummary || "",
+      };
+      setPersonalInfo(nextPersonal);
+
       setProfiles((prev) => {
         const base = prev[role] ?? createEmptyProfile(user?.id || "", role, clerkDefaults);
-        const next: UserProfile = {
+        const nextRoleProfile: UserProfile = {
           ...base,
+          ...nextPersonal,
           id: extracted.id ?? base.id,
           userId: user?.id || base.userId,
           role,
-          fullName: extracted.fullName || base.fullName,
-          email: extracted.email || base.email,
-          phone: extracted.phone || base.phone,
-          linkedinUrl: extracted.linkedinUrl || base.linkedinUrl,
-          githubUrl: extracted.githubUrl || base.githubUrl,
-          portfolioUrl: extracted.portfolioUrl || base.portfolioUrl,
-          professionalSummary: extracted.professionalSummary || base.professionalSummary,
           resumeFileName: extracted.resumeFileName ?? file.name,
           education:
             extracted.education && extracted.education.length > 0
@@ -232,11 +228,11 @@ export function Profile() {
               ? extracted.achievements
               : base.achievements,
         };
-        writeCachedProfile(next);
-        return { ...prev, [role]: next };
+        writeCachedProfile(nextRoleProfile);
+        return { ...prev, [role]: nextRoleProfile };
       });
 
-      setDirtyRoles((prev) => ({ ...prev, [role]: false }));
+      setDirty(false);
       const eduCount = extracted.education?.length ?? 0;
       const expCount = extracted.experience?.length ?? 0;
       const projCount = extracted.projects?.length ?? 0;
@@ -254,6 +250,35 @@ export function Profile() {
     }
   }
 
+  async function handleRemoveResume(role: ProfileRole) {
+    if (!user?.id) return;
+    const roleMeta = PROFILE_ROLE_OPTIONS.find((item) => item.id === role) ?? activeRoleMeta;
+    setRemoving(true);
+    try {
+      const otherExists = PROFILE_ROLE_OPTIONS.some(
+        (opt) => opt.id !== role && Boolean(profiles[opt.id])
+      );
+      if (role === "SDE" && !otherExists) {
+        // Keep personal contact info persisted on SDE while clearing resume sections
+        const cleared: UserProfile = {
+          ...createEmptyProfile(user.id, "SDE", clerkDefaults),
+          ...personalInfo,
+          userId: user.id,
+          role: "SDE",
+          resumeFileName: null,
+        };
+        const { profile: saved } = await saveProfile(cleared);
+        setProfiles((prev) => ({ ...prev, SDE: saved }));
+      } else {
+        await deleteRoleProfile(user.id, role);
+        setProfiles((prev) => ({ ...prev, [role]: null }));
+      }
+      toast.success(`Removed ${roleMeta.resumeLabel}.`);
+    } finally {
+      setRemoving(false);
+    }
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!user?.id) {
@@ -263,17 +288,37 @@ export function Profile() {
 
     setSaving(true);
     try {
-      const payload: UserProfile = {
-        ...activeProfile,
-        userId: user.id,
-        role: activeRole,
-      };
-      const { profile: saved, savedRemotely } = await saveProfile(payload);
-      setProfiles((prev) => ({ ...prev, [activeRole]: saved }));
-      setDirtyRoles((prev) => ({ ...prev, [activeRole]: false }));
+      const rolesToSave: ProfileRole[] = [];
+      for (const opt of PROFILE_ROLE_OPTIONS) {
+        if (profiles[opt.id]?.resumeFileName) {
+          rolesToSave.push(opt.id);
+        }
+      }
+      // If no resume uploaded on any role yet, persist personal info under SDE
+      if (rolesToSave.length === 0) {
+        rolesToSave.push("SDE");
+      }
 
-      if (savedRemotely) {
-        toast.success(`${activeRoleMeta.label} saved successfully.`);
+      let allRemote = true;
+      const updatedMap: ProfileMap = { ...profiles };
+
+      for (const role of rolesToSave) {
+        const base = profiles[role] ?? createEmptyProfile(user.id, role, clerkDefaults);
+        const payload: UserProfile = {
+          ...base,
+          ...personalInfo,
+          userId: user.id,
+          role,
+        };
+        const { profile: saved, savedRemotely } = await saveProfile(payload);
+        updatedMap[role] = saved;
+        if (!savedRemotely) allRemote = false;
+      }
+
+      setProfiles(updatedMap);
+      setDirty(false);
+      if (allRemote) {
+        toast.success("Profile saved successfully.");
       } else {
         toast.warning("Saved locally; backend database is currently unreachable.");
       }
@@ -282,54 +327,32 @@ export function Profile() {
     }
   }
 
-  async function handleRemoveRoleProfile() {
-    if (!user?.id) return;
-    setDeleting(true);
-    try {
-      await deleteRoleProfile(user.id, activeRole);
-      setProfiles((prev) => ({ ...prev, [activeRole]: null }));
-      setDirtyRoles((prev) => ({ ...prev, [activeRole]: false }));
-      toast.success(`Removed ${activeRoleMeta.label}.`);
-    } finally {
-      setDeleting(false);
-    }
-  }
-
   if (loadingProfiles) {
     return (
       <div className="min-h-[calc(100vh-4rem)] w-full flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-7 h-7 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Loading your candidate profiles...</p>
+        <p className="text-sm text-muted-foreground">Loading your profile...</p>
       </div>
     );
   }
 
   const isCurrentUploading = uploadingRoles[activeRole];
-  const isCurrentDirty = dirtyRoles[activeRole];
-  const isCurrentConfigured = isRoleProfileConfigured(profiles[activeRole]);
 
   return (
     <div className="min-h-[calc(100vh-4rem)] w-full py-8 px-4 sm:px-6">
-      <form onSubmit={handleSave} className="mx-auto max-w-5xl space-y-6 pb-12">
+      <form onSubmit={handleSave} className="mx-auto max-w-4xl space-y-6 pb-12">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                Candidate Profiles
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
-                {configuredCount} of 3 configured
-              </span>
-            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Profile
+            </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Maintain role-specific profiles for SDE, ML, and Data Engineer &mdash; having just 1
-              profile is enough, or add more anytime.
+              Manage your personal information and upload role-specific resumes below.
             </p>
           </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            {!isCurrentDirty && isCurrentConfigured && (
+          <div className="flex items-center gap-3 shrink-0">
+            {!dirty && (
               <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Saved</span>
@@ -344,247 +367,190 @@ export function Profile() {
               ) : (
                 <>
                   <Save className="w-4 h-4" />
-                  <span>Save {activeRoleMeta.label}</span>
+                  <span>Save Profile</span>
                 </>
               )}
             </Button>
           </div>
         </div>
 
-        {/* 3-Tab Role Navbar */}
-        <ProfileRoleNavbar
-          activeRole={activeRole}
-          profiles={profiles}
-          uploadingRoles={uploadingRoles}
-          dirtyRoles={dirtyRoles}
-          onSelectRole={setActiveRole}
-        />
-
-        {/* Quick Multi-Resume Upload Bar */}
-        <MultiResumeQuickUpload
-          activeRole={activeRole}
-          profiles={profiles}
-          uploadingRoles={uploadingRoles}
-          onSelectRole={setActiveRole}
-          onUploadForRole={handleResumeUploadForRole}
-        />
-
-        {/* Active Role Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 px-4 py-3">
-          <div>
-            <p className="text-sm font-semibold text-foreground">{activeRoleMeta.label}</p>
-            <p className="text-xs text-muted-foreground">
-              {isCurrentConfigured
-                ? `Editing your ${activeRoleMeta.label.toLowerCase()} details.`
-                : `Optional: upload your ${activeRoleMeta.resumeLabel} or fill in fields below to create this profile.`}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {otherConfiguredProfile && !isCurrentConfigured && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleCopyBasicDetailsFromOtherRole}
-                className="h-8 text-xs gap-1.5"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>Copy Contact & Education</span>
-              </Button>
-            )}
-            {isCurrentConfigured && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={deleting}
-                onClick={handleRemoveRoleProfile}
-                className="h-8 text-xs text-muted-foreground hover:text-destructive gap-1.5"
-              >
-                {deleting ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="w-3.5 h-3.5" />
-                )}
-                <span>Remove {activeRoleMeta.label}</span>
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* Active Role Resume Upload Extraction */}
-        <ProfileResumeUpload
-          roleLabel={activeRoleMeta.label}
-          currentResumeName={activeProfile.resumeFileName}
-          uploading={isCurrentUploading}
-          onUploadFile={(file) => handleResumeUploadForRole(activeRole, file)}
-        />
-
-        {/* Basic Personal & Contact Information */}
-        <Card className="rounded-2xl shadow-md">
+        {/* 1. Personal & Contact Information (First Section) */}
+        <Card className="rounded-2xl shadow-sm">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <User className="w-5 h-5 text-primary" />
               <span>Personal & Contact Information</span>
             </CardTitle>
             <CardDescription>
-              Core identity, contact details, links, and professional summary for{" "}
-              {activeRoleMeta.label}.
+              Your core identity, contact details, links, and professional summary.
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor={`fullName-${activeRole}`}>Full Legal Name</Label>
+                <Label htmlFor="fullName">Full Legal Name</Label>
                 <Input
-                  id={`fullName-${activeRole}`}
-                  value={activeProfile.fullName}
-                  onChange={(e) => updateField("fullName", e.target.value)}
+                  id="fullName"
+                  value={personalInfo.fullName}
+                  onChange={(e) => updatePersonalField("fullName", e.target.value)}
                   placeholder="e.g. Paras Rana"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={`email-${activeRole}`} className="inline-flex items-center gap-1.5">
+                <Label htmlFor="email" className="inline-flex items-center gap-1.5">
                   <Mail className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>Email</span>
                 </Label>
                 <Input
-                  id={`email-${activeRole}`}
+                  id="email"
                   type="email"
-                  value={activeProfile.email}
-                  onChange={(e) => updateField("email", e.target.value)}
+                  value={personalInfo.email}
+                  onChange={(e) => updatePersonalField("email", e.target.value)}
                   placeholder="you@example.com"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor={`phone-${activeRole}`} className="inline-flex items-center gap-1.5">
+                <Label htmlFor="phone" className="inline-flex items-center gap-1.5">
                   <Phone className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>Phone Number</span>
                 </Label>
                 <Input
-                  id={`phone-${activeRole}`}
+                  id="phone"
                   type="tel"
-                  value={activeProfile.phone}
-                  onChange={(e) => updateField("phone", e.target.value)}
+                  value={personalInfo.phone}
+                  onChange={(e) => updatePersonalField("phone", e.target.value)}
                   placeholder="+1 (555) 123-4567"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label
-                  htmlFor={`linkedinUrl-${activeRole}`}
-                  className="inline-flex items-center gap-1.5"
-                >
+                <Label htmlFor="linkedinUrl" className="inline-flex items-center gap-1.5">
                   <Linkedin className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>LinkedIn URL</span>
                 </Label>
                 <Input
-                  id={`linkedinUrl-${activeRole}`}
+                  id="linkedinUrl"
                   type="url"
-                  value={activeProfile.linkedinUrl}
-                  onChange={(e) => updateField("linkedinUrl", e.target.value)}
+                  value={personalInfo.linkedinUrl}
+                  onChange={(e) => updatePersonalField("linkedinUrl", e.target.value)}
                   placeholder="https://www.linkedin.com/in/username"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label
-                  htmlFor={`githubUrl-${activeRole}`}
-                  className="inline-flex items-center gap-1.5"
-                >
+                <Label htmlFor="githubUrl" className="inline-flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>GitHub URL</span>
                 </Label>
                 <Input
-                  id={`githubUrl-${activeRole}`}
+                  id="githubUrl"
                   type="url"
-                  value={activeProfile.githubUrl}
-                  onChange={(e) => updateField("githubUrl", e.target.value)}
+                  value={personalInfo.githubUrl}
+                  onChange={(e) => updatePersonalField("githubUrl", e.target.value)}
                   placeholder="https://github.com/username"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label
-                  htmlFor={`portfolioUrl-${activeRole}`}
-                  className="inline-flex items-center gap-1.5"
-                >
+                <Label htmlFor="portfolioUrl" className="inline-flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>Portfolio / Website URL</span>
                 </Label>
                 <Input
-                  id={`portfolioUrl-${activeRole}`}
+                  id="portfolioUrl"
                   type="url"
-                  value={activeProfile.portfolioUrl}
-                  onChange={(e) => updateField("portfolioUrl", e.target.value)}
+                  value={personalInfo.portfolioUrl}
+                  onChange={(e) => updatePersonalField("portfolioUrl", e.target.value)}
                   placeholder="https://yourwebsite.com"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor={`professionalSummary-${activeRole}`}>Professional Summary</Label>
+              <Label htmlFor="professionalSummary">Professional Summary</Label>
               <textarea
-                id={`professionalSummary-${activeRole}`}
-                value={activeProfile.professionalSummary}
-                onChange={(e) => updateField("professionalSummary", e.target.value)}
-                placeholder={`Write a concise summary tailored to ${activeRoleMeta.label}...`}
+                id="professionalSummary"
+                value={personalInfo.professionalSummary}
+                onChange={(e) => updatePersonalField("professionalSummary", e.target.value)}
+                placeholder="Write a concise summary of your background, technical strengths, and goals..."
                 className={summaryTextareaClasses}
               />
             </div>
           </CardContent>
         </Card>
 
-        {/* Education */}
-        <EducationSection
-          items={activeProfile.education}
-          onChange={(education) => updateField("education", education)}
+        {/* 2. Role Resume Navbar (Directly Below Personal & Contact Information) */}
+        <ProfileRoleNavbar
+          activeRole={activeRole}
+          profiles={profiles}
+          uploadingRoles={uploadingRoles}
+          onSelectRole={setActiveRole}
         />
 
-        {/* Work Experience */}
-        <ExperienceSection
-          items={activeProfile.experience}
-          onChange={(experience) => updateField("experience", experience)}
+        {/* 3. Active Tab Resume Upload */}
+        <ProfileResumeUpload
+          resumeLabel={activeRoleMeta.resumeLabel}
+          currentResumeName={activeRoleProfile?.resumeFileName ?? null}
+          uploading={isCurrentUploading}
+          removing={removing}
+          onUploadFile={(file) => handleResumeUploadForRole(activeRole, file)}
+          onRemoveResume={
+            hasUploadedResume ? () => handleRemoveResume(activeRole) : undefined
+          }
         />
 
-        {/* Projects */}
-        <ProjectsSection
-          items={activeProfile.projects}
-          onChange={(projects) => updateField("projects", projects)}
-        />
+        {/* 4. Extracted Resume Sections (Visible only after a resume is uploaded for this tab) */}
+        {hasUploadedResume && activeRoleProfile && (
+          <div className="space-y-6 animate-in fade-in duration-200">
+            <EducationSection
+              items={activeRoleProfile.education}
+              onChange={(education) => updateRoleSectionField("education", education)}
+            />
 
-        {/* Skills & Achievements */}
-        <SkillsAchievementsSection
-          skills={activeProfile.skills}
-          achievements={activeProfile.achievements}
-          onChangeSkills={(skills) => updateField("skills", skills)}
-          onChangeAchievements={(achievements) => updateField("achievements", achievements)}
-        />
+            <ExperienceSection
+              items={activeRoleProfile.experience}
+              onChange={(experience) => updateRoleSectionField("experience", experience)}
+            />
 
-        {/* Bottom Save Bar */}
-        <div className="flex items-center justify-between gap-4 pt-2 border-t">
-          <p className="text-xs text-muted-foreground">
-            {isCurrentDirty
-              ? `You have unsaved changes in ${activeRoleMeta.label}.`
-              : `${activeRoleMeta.label} is up to date.`}
-          </p>
-          <Button type="submit" disabled={saving || isCurrentUploading} className="gap-2">
-            {saving ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Saving...</span>
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" />
-                <span>Save {activeRoleMeta.label}</span>
-              </>
-            )}
-          </Button>
-        </div>
+            <ProjectsSection
+              items={activeRoleProfile.projects}
+              onChange={(projects) => updateRoleSectionField("projects", projects)}
+            />
+
+            <SkillsAchievementsSection
+              skills={activeRoleProfile.skills}
+              achievements={activeRoleProfile.achievements}
+              onChangeSkills={(skills) => updateRoleSectionField("skills", skills)}
+              onChangeAchievements={(achievements) =>
+                updateRoleSectionField("achievements", achievements)
+              }
+            />
+
+            <div className="flex items-center justify-between gap-4 pt-2 border-t">
+              <p className="text-xs text-muted-foreground">
+                {dirty
+                  ? "You have unsaved changes."
+                  : `${activeRoleMeta.resumeLabel} details are saved.`}
+              </p>
+              <Button type="submit" disabled={saving || isCurrentUploading} className="gap-2">
+                {saving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>Save Profile</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );
