@@ -8,8 +8,9 @@ import {
 } from "./dialog.manager";
 
 const GEMINI_MODELS = [
-  "gemini-1.5-flash",
+  "gemini-2.5-flash",
   "gemini-2.0-flash",
+  "gemini-1.5-flash",
   "gemini-1.5-pro",
 ];
 
@@ -70,7 +71,7 @@ export async function startInterviewSession(interviewId: string) {
     throw new Error("Interview session not found");
   }
 
-  const candidateFirstName = formatCandidateName(interview.name);
+  const candidateFirstName = formatCandidateName(interview.name ?? undefined);
   const skillsArray = Array.isArray(interview.skills) ? (interview.skills as string[]) : [];
   const topSkills = skillsArray.slice(0, 3).join(", ") || "Software Development";
 
@@ -190,7 +191,7 @@ export async function generateNextInterviewTurn(interviewId: string, userMessage
     },
   });
 
-  const candidateFirstName = formatCandidateName(interview.name);
+  const candidateFirstName = formatCandidateName(interview.name ?? undefined);
   const skillsList = Array.isArray(interview.skills) ? (interview.skills as string[]) : [];
   const projectsList = Array.isArray(interview.projects) ? (interview.projects as any[]) : [];
   const experienceList = Array.isArray(interview.experience) ? (interview.experience as any[]) : [];

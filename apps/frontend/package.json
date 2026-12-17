@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "bun --hot src/index.tsx",
     "start": "NODE_ENV=production bun src/index.tsx",
-    "build": "bun run build.ts"
+    "build": "bun run build.ts",
+    "check-types": "tsc --noEmit"
   },
   "dependencies": {
     "@clerk/react": "^6.20.1",

@@ -23,8 +23,8 @@ export function formatCandidateName(rawName?: string): string {
   if (!rawName || !rawName.trim()) return "there";
   const cleaned = rawName.trim().replace(/[_\W\d]+/g, " ");
   const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "there";
   const first = parts[0];
+  if (!first) return "there";
   return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
 }
 

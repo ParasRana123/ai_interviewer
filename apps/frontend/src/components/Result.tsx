@@ -137,6 +137,7 @@ export function Result() {
   const sortedTranscript = rawSorted.filter((item, index, arr) => {
     if (index === 0) return true;
     const prev = arr[index - 1];
+    if (!prev) return true;
     const isSameType = (item.type || "").toUpperCase() === (prev.type || "").toUpperCase();
     const isSameText = (item.content || "").trim().toLowerCase() === (prev.content || "").trim().toLowerCase();
     const timeDiff = Math.abs((new Date(item.createdAt).getTime() || 0) - (new Date(prev.createdAt).getTime() || 0));

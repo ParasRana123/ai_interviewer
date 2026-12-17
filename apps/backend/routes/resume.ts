@@ -7,7 +7,6 @@ import { getGithuStats } from "../services/github.service";
 import { getLeetcodeStats } from "../services/leecode.service";
 import { getCodeforcesStats } from "../services/codeforces.service";
 import { prisma } from "../prisma/db";
-import { initSideband } from "../sideband";
 import { calculateResult } from "../result";
 import { startInterviewSession, generateNextInterviewTurn } from "../services/interview.service";
 
