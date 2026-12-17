@@ -1,5 +1,6 @@
 {
   "name": "interview-mercor",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "build": "turbo run build",
