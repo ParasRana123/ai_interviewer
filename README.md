@@ -71,17 +71,22 @@ For full module details, database ER diagrams, and voice sequence diagrams, see 
 
 ---
 
-## Demo & UI Walkthrough
+## Demo & Screenshots Walkthrough
 
-| Route | View |
-| :--- | :--- |
-| `/` | Signed-out landing page (`Landing.tsx`) or signed-in toolkit hub (`Home.tsx`) |
-| `/profile` | Personal & Contact Information + `SDE Resume` / `ML Resume` / `Data Engineer Resume` tabs |
-| `/ai-interview` | Drag-and-drop PDF resume upload with backend health check & URL settings modal |
-| `/interview/:interviewId` | 2-tile AI & Candidate voice call interface, live captions strip, call controls, and text drawer |
-| `/result/:interviewId` | Scored evaluation dashboard with strengths, improvements, transcript log, and `.md`/`.json` export |
+### Interactive Walkthrough
 
-> **Note**: Add live deployment links or screenshots in this section once your Vercel/Render URLs are published.
+![AI Technical Interviewer Walkthrough](docs/assets/demo-walkthrough.gif)
+
+### Screen-by-Screen Tour
+
+| Step | Screen | Preview |
+| :--- | :--- | :--- |
+| **1. Landing (`/`)** | Value proposition, AI Career Toolkit overview, and Clerk sign-in / sign-up entry points | ![Landing Page](docs/assets/01-landing.png) |
+| **2. Home Hub (`/`)** | Signed-in toolkit cards and quick access to the Candidate Profile | ![Home Hub](docs/assets/02-home-hub.png) |
+| **3. Multi-Role Profile (`/profile`)** | Personal & Contact Information above clean underline tabs (`SDE Resume`, `ML Resume`, `Data Engineer Resume`) with auto-extracted Education, Work Experience, Projects, Skills & Achievements | ![Candidate Profile](docs/assets/03-profile-page.png) |
+| **4. Resume Setup (`/ai-interview`)** | Drag-and-drop PDF upload with backend health check and runtime API URL settings modal | ![Resume Upload](docs/assets/04-resume-upload.png) |
+| **5. Live Voice Call (`/interview/:id`)** | 2-tile AI & Candidate voice call room with real-time Web Audio visualizer, live closed captions, mute/replay controls, and fallback text chat drawer | ![Live Interview](docs/assets/05-live-interview.png) |
+| **6. Evaluation Report (`/result/:id`)** | Scored evaluation (`0–10`), strengths, growth areas, deduplicated transcript, clipboard copy, and `.md` / `.json` export | ![Evaluation Report](docs/assets/06-evaluation-report.png) |
 
 ---
 
@@ -131,6 +136,10 @@ Reference templates are provided in [`.env.example`](.env.example), [`apps/backe
 | `PORT` | No | `3001` | HTTP listen port |
 | `FRONTEND_URL` | No | — | Deployed frontend origin added to CORS allowlist |
 | `CORS_ORIGIN` | No | — | Comma-separated origins (or `*` to allow any origin) |
+| `AUTH_REQUIRED` | No | `false` (unless Clerk secret/JWKS configured) | Enforce Clerk Bearer JWT verification (`401`/`403`) on API routes |
+| `CLERK_PUBLISHABLE_KEY` | Recommended | — | Used to derive Clerk JWKS URL (`https://<domain>/.well-known/jwks.json`) for JWT verification |
+| `CLERK_JWKS_URL` | No | Derived | Explicit Clerk JWKS endpoint override (or use `CLERK_JWT_KEY` PEM) |
+| `CLERK_SECRET_KEY` | No | — | Optional Clerk backend secret for API JWKS lookup & strict auth enforcement |
 | `NODE_ENV` | No | `development` | `development`, `test`, or `production` |
 
 ### Frontend (`apps/frontend/.env`)
@@ -219,7 +228,7 @@ All routes are mounted under `/api/v1`, `/api`, and `/` for proxy compatibility:
 │   └── PULL_REQUEST_TEMPLATE.md
 ├── apps/
 │   ├── backend/
-│   │   ├── middleware/          # Rate limiter & shared PDF upload validation
+│   │   ├── middleware/          # Auth (Clerk RS256 JWT), rate limiter & PDF upload validation
 │   │   ├── prisma/              # Prisma schema, pg adapter, SQL migrations
 │   │   ├── prompts/             # Structured Gemini resume parsing prompt
 │   │   ├── routes/              # resume.ts & profile.ts Express routers
@@ -234,6 +243,7 @@ All routes are mounted under `/api/v1`, `/api`, and `/` for proxy compatibility:
 │           ├── components/      # Home, Landing, Profile, Form, Interview, Result, Call UI
 │           └── lib/             # API client, config, Clerk helper, theme, Web Speech hooks
 ├── docs/
+│   ├── assets/                  # Captured screenshots & animated walkthrough GIF
 │   └── architecture.md          # Architecture, ER diagram, voice sequence & trade-offs
 ├── packages/
 │   ├── eslint-config/
@@ -242,6 +252,7 @@ All routes are mounted under `/api/v1`, `/api`, and `/` for proxy compatibility:
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 ├── DEPLOYMENT.md
+├── LICENSE
 ├── SECURITY.md
 └── README.md
 ```
@@ -250,7 +261,6 @@ All routes are mounted under `/api/v1`, `/api`, and `/` for proxy compatibility:
 
 ## Roadmap
 
-- Verify Clerk session JWTs on backend `/profile/*` and `/interview/*` endpoints (`CLERK_SECRET_KEY`).
 - Allow starting an AI Interview directly from a saved **SDE / ML / Data Engineer** profile without re-uploading a PDF.
 - Implement the **Roast My Resume** and **Improve My Resume** tools currently marked as *Coming soon* in `Home.tsx` and `Navbar.tsx`.
 - Support distributed rate limiting (e.g., Redis store) for multi-instance backend deployments.
@@ -265,4 +275,4 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [S
 
 ## License
 
-No root `LICENSE` file is currently defined in this repository (note that `packages/typescript-config/package.json` specifies `MIT`). Please check with the repository owner before redistributing or deploying commercially.
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
