@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Typecheck, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.21"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        working-directory: apps/backend
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ai_interviewer_ci
+        run: bun x prisma generate
+
+      - name: Typecheck backend
+        working-directory: apps/backend
+        run: bun run check-types
+
+      - name: Typecheck frontend
+        working-directory: apps/frontend
+        run: bun run check-types
+
+      - name: Lint and typecheck shared UI package
+        working-directory: packages/ui
+        run: |
+          bun run check-types
+          bun run lint
+
+      - name: Run backend unit and integration tests
+        working-directory: apps/backend
+        env:
+          NODE_ENV: test
+          GEMINI_API_KEY: ""
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ai_interviewer_ci
+        run: bun test
+
+      - name: Build frontend production bundle
+        working-directory: apps/frontend
+        env:
+          NODE_ENV: production
+          BUN_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_placeholder_for_ci_build
+        run: bun run build
