@@ -31,15 +31,24 @@ export function InCallChatDrawer({
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (isOpen) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-    }
-  }, [isOpen, messages]);
+    if (!isOpen) return;
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, messages, onClose]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 w-full sm:w-96 bg-slate-900/98 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="In-Call Dialogue and Notes"
+      className="fixed inset-y-0 right-0 z-50 w-full sm:w-96 bg-slate-900/98 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col animate-in slide-in-from-right duration-200"
+    >
       {/* Drawer Header */}
       <div className="flex items-center justify-between p-4 border-b border-slate-800">
         <div className="flex items-center gap-2">
@@ -47,7 +56,9 @@ export function InCallChatDrawer({
           <h2 className="text-sm font-bold text-slate-100">In-Call Dialogue & Notes</h2>
         </div>
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Close chat drawer"
           className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-200 transition-colors"
         >
           <X className="w-4 h-4" />
@@ -106,6 +117,7 @@ export function InCallChatDrawer({
         />
         <button
           type="submit"
+          aria-label="Send message"
           disabled={!manualText.trim() || isAiThinking}
           className="p-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-xl transition-colors shadow-md shadow-blue-950"
         >

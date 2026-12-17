@@ -16,7 +16,8 @@ import {
   Server,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import { BACKEND_URL, getBackendUrl } from "@/lib/config";
+import { getBackendUrl } from "@/lib/config";
+import { extractApiErrorMessage, requestWithApiFallback } from "@/lib/api";
 import { BackendSettingsModal } from "./BackendSettingsModal";
 import { AlertCircle } from "lucide-react";
 
@@ -122,36 +123,16 @@ export function Form() {
         const formData = new FormData();
         formData.append("resume", resume);
 
-        let response: any = null;
-
-        // Try primary /api/v1/upload-resume route first
-        try {
-          response = await axios.post(
-            `${currentBackendUrl}/api/v1/upload-resume`,
-            formData,
-            {
-              headers: { "Content-Type": "multipart/form-data" },
-              timeout: 60000,
-            }
-          );
-        } catch (v1Err: any) {
-          // If /api/v1 returned 404, fallback to /upload-resume directly
-          if (v1Err.response?.status === 404) {
-            console.warn("/api/v1/upload-resume returned 404, trying /upload-resume fallback...");
-            response = await axios.post(
-              `${currentBackendUrl}/upload-resume`,
-              formData,
-              {
-                headers: { "Content-Type": "multipart/form-data" },
-                timeout: 60000,
-              }
-            );
-          } else {
-            throw v1Err;
+        const responseData = await requestWithApiFallback<{ interviewId?: string }>(
+          "post",
+          "/upload-resume",
+          formData,
+          {
+            headers: { "Content-Type": "multipart/form-data" },
+            timeout: 60000,
           }
-        }
+        );
 
-        const responseData = response?.data;
         if (responseData?.interviewId) {
           toast.success("Resume parsed successfully! Starting interview session...");
           navigate(`/interview/${responseData.interviewId}`);
@@ -177,22 +158,14 @@ export function Form() {
     }
 
     // Final error handling if all retries exhausted
-    let serverMessage = "Failed to connect to backend server. Please try again.";
+    let serverMessage = extractApiErrorMessage(
+      lastError,
+      "Failed to connect to backend server. Please try again."
+    );
     if (lastError?.response?.status === 404) {
       setBackendStatus("not-found");
       serverMessage = `Backend service not found (404) at ${currentBackendUrl}. Please enter your exact Render Web Service URL in settings.`;
-      // Open settings modal automatically to assist the user
       setTimeout(() => setIsSettingsOpen(true), 400);
-    } else if (lastError?.response?.data?.message) {
-      serverMessage = lastError.response.data.message;
-    } else if (lastError?.response?.data?.error) {
-      serverMessage = lastError.response.data.error;
-    } else if (lastError?.code === "ECONNABORTED") {
-      serverMessage = "Server took too long to respond. The free tier backend may be waking up. Please try again.";
-    } else if (lastError?.message?.includes("Network Error") || !lastError?.response) {
-      serverMessage = "Could not reach backend service. The server may be waking up from sleep. Please try again in a few seconds.";
-    } else if (lastError?.message) {
-      serverMessage = lastError.message;
     }
 
     toast.error(serverMessage);

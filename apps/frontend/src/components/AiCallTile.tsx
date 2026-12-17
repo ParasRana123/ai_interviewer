@@ -49,7 +49,7 @@ export function AiCallTile({
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-bold text-slate-100">AI Senior Interviewer</span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-900/60 text-blue-300 border border-blue-700/50">
-                Gemini 3.6 Flash
+                Gemini 2.5 Flash
               </span>
             </div>
             <p className="text-[11px] text-slate-400">Technical Lead • System Design & Architecture</p>
@@ -60,7 +60,9 @@ export function AiCallTile({
         <div className="flex items-center gap-2">
           {onReplaySpeech && lastAiMessage && (
             <button
+              type="button"
               onClick={onReplaySpeech}
+              aria-label="Replay AI Speech"
               title="Replay AI Speech"
               className="p-2 rounded-xl border border-slate-700 bg-slate-800/80 text-slate-300 hover:text-cyan-300 hover:bg-slate-700 text-xs transition-all shadow-sm"
             >
@@ -70,7 +72,10 @@ export function AiCallTile({
 
           {/* AI Audio Mute status button */}
           <button
+            type="button"
             onClick={onToggleVoiceMute}
+            aria-label={isVoiceMuted ? "Unmute AI Voice" : "Mute AI Voice"}
+            aria-pressed={isVoiceMuted}
             title={isVoiceMuted ? "Unmute AI Voice" : "Mute AI Voice"}
             className={`p-2 rounded-xl border text-xs transition-all shadow-sm ${
               isVoiceMuted

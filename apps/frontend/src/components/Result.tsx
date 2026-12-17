@@ -1,17 +1,15 @@
-import { BACKEND_URL, getBackendUrl } from "@/lib/config";
-import axios from "axios";
+import { extractApiErrorMessage, requestWithApiFallback } from "@/lib/api";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router";
+import { toast } from "sonner";
 import {
   CheckCircle2,
   TrendingUp,
-  Sparkles,
   Award,
   AlertCircle,
   Copy,
   Download,
   FileText,
-  RotateCcw,
 } from "lucide-react";
 
 interface TranscriptItem {
@@ -41,25 +39,23 @@ export function Result() {
     status: "PRE",
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let intervalId: any = null;
+    let cancelled = false;
 
     const fetchResult = async () => {
       try {
-        const backendUrl = getBackendUrl();
-        let response: any = null;
-        try {
-          response = await axios.get(`${backendUrl}/api/v1/result/${interviewId}`, { timeout: 45000 });
-        } catch (rErr: any) {
-          if (rErr.response?.status === 404) {
-            response = await axios.get(`${backendUrl}/result/${interviewId}`, { timeout: 45000 });
-          } else {
-            throw rErr;
-          }
-        }
-        const data = response?.data;
+        const data = await requestWithApiFallback<any>(
+          "get",
+          `/result/${interviewId}`,
+          undefined,
+          { timeout: 45000 }
+        );
+        if (cancelled) return;
+        setError(null);
 
         let feedbackText = data.feedback || "";
         let strengths: string[] = Array.isArray(data.strengths) ? data.strengths : [];
@@ -113,8 +109,15 @@ export function Result() {
           setLoading(false);
           if (intervalId) clearInterval(intervalId);
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error("Failed to fetch interview result:", err);
+        if (cancelled) return;
+        const status = err?.response?.status;
+        if (status === 400 || status === 404) {
+          setError(extractApiErrorMessage(err, "Interview session not found."));
+          setLoading(false);
+          if (intervalId) clearInterval(intervalId);
+        }
       }
     };
 
@@ -122,6 +125,7 @@ export function Result() {
     intervalId = setInterval(fetchResult, 3000);
 
     return () => {
+      cancelled = true;
       if (intervalId) clearInterval(intervalId);
     };
   }, [interviewId]);
@@ -163,7 +167,7 @@ export function Result() {
     return "Needs Improvement";
   };
 
-  const handleCopyTranscript = () => {
+  const handleCopyTranscript = async () => {
     const text = sortedTranscript
       .map((item) => {
         const role = item.type.toUpperCase() === "USER" ? "Candidate" : "Interviewer";
@@ -171,9 +175,14 @@ export function Result() {
       })
       .join("\n");
 
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      toast.success("Transcript copied to clipboard.");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Could not copy transcript to clipboard.");
+    }
   };
 
   const handleExportJSON = () => {
@@ -221,7 +230,7 @@ export function Result() {
 
     md += `## 💬 Conversation Transcript\n\n`;
     sortedTranscript.forEach((t) => {
-      const speaker = t.type.toUpperCase() === "USER" ? "Candidate (Voice Input)" : "AI Interviewer (Gemini 3.6 Flash)";
+      const speaker = t.type.toUpperCase() === "USER" ? "Candidate (Voice Input)" : "AI Interviewer (Gemini 2.5 Flash)";
       md += `### ${speaker} - *${new Date(t.createdAt).toLocaleTimeString()}*\n`;
       md += `${t.content}\n\n`;
     });
@@ -257,8 +266,22 @@ export function Result() {
           </div>
         </div>
 
-        {/* Loading State while evaluating */}
-        {loading && result.status !== "DONE" && !result.feedback ? (
+        {/* Error State */}
+        {error ? (
+          <div className="flex flex-col items-center justify-center py-16 gap-4 text-center">
+            <AlertCircle className="w-10 h-10 text-rose-400" />
+            <p className="text-slate-200 font-semibold text-base">{error}</p>
+            <p className="text-xs text-slate-400 max-w-md">
+              We could not load an evaluation report for this session ID.
+            </p>
+            <Link
+              to="/ai-interview"
+              className="px-4 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
+            >
+              Start a New Interview
+            </Link>
+          </div>
+        ) : loading && result.status !== "DONE" && !result.feedback ? (
           <div className="flex flex-col items-center justify-center py-16 gap-4">
             <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
             <p className="text-slate-200 font-semibold text-base">Generating Comprehensive Evaluation...</p>
@@ -285,7 +308,7 @@ export function Result() {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">AI Evaluator Feedback</span>
-                    <span className="text-[11px] text-blue-400 bg-blue-950/50 px-2 py-0.5 rounded border border-blue-900/50">Gemini 3.6 Flash</span>
+                    <span className="text-[11px] text-blue-400 bg-blue-950/50 px-2 py-0.5 rounded border border-blue-900/50">Gemini 2.5 Flash</span>
                   </div>
                   <p className="text-sm text-slate-200 leading-relaxed">
                     {result.feedback || "Detailed feedback is being computed."}

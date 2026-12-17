@@ -1,6 +1,7 @@
-import { useParams, useNavigate } from "react-router";
+import { useParams, useNavigate, Link } from "react-router";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { BACKEND_URL, getBackendUrl } from "@/lib/config";
+import { toast } from "sonner";
+import { extractApiErrorMessage, requestWithApiFallback } from "@/lib/api";
 import { useSpeechRecognition } from "@/lib/useSpeechRecognition";
 import { useSpeechSynthesis } from "@/lib/useSpeechSynthesis";
 import { AiCallTile } from "@/components/AiCallTile";
@@ -8,8 +9,7 @@ import { UserCallTile } from "@/components/UserCallTile";
 import { LiveCaptionsStrip } from "@/components/LiveCaptionsStrip";
 import { CallControlsBar } from "@/components/CallControlsBar";
 import { InCallChatDrawer } from "@/components/InCallChatDrawer";
-import axios from "axios";
-import { Sparkles, Bot, User, Radio, ShieldCheck, Volume2 } from "lucide-react";
+import { Sparkles, Volume2, AlertTriangle, RotateCcw } from "lucide-react";
 
 interface ChatMessage {
   id: string;
@@ -41,6 +41,8 @@ export function Interview() {
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [isChatDrawerOpen, setIsChatDrawerOpen] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
 
   // Keep latest mute status in ref for stable turn-taking callbacks
   const isMutedRef = useRef(isMuted);
@@ -101,34 +103,20 @@ export function Interview() {
       setIsAiThinking(true);
 
       try {
-        const backendUrl = getBackendUrl();
-        let response: any = null;
-        try {
-          response = await axios.post(
-            `${backendUrl}/api/v1/interview/respond/${interviewId}`,
-            { message: cleanText },
-            { timeout: 45000 }
-          );
-        } catch (postErr: any) {
-          if (postErr.response?.status === 404) {
-            response = await axios.post(
-              `${backendUrl}/interview/respond/${interviewId}`,
-              { message: cleanText },
-              { timeout: 45000 }
-            );
-          } else {
-            throw postErr;
-          }
-        }
+        const responseData = await requestWithApiFallback<{
+          reply?: string;
+          id?: string;
+          intent?: string;
+        }>("post", `/interview/respond/${interviewId}`, { message: cleanText }, { timeout: 45000 });
 
-        const reply = response.data?.reply;
+        const reply = responseData?.reply;
         if (reply) {
           const aiMsg: ChatMessage = {
-            id: response.data?.id || `ai-${Date.now()}`,
+            id: responseData?.id || `ai-${Date.now()}`,
             sender: "interviewer",
             text: reply,
             timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
-            intent: response.data?.intent,
+            intent: responseData?.intent,
           };
           setMessages((prev) => [...prev, aiMsg]);
 
@@ -147,6 +135,7 @@ export function Interview() {
         }
       } catch (err: any) {
         console.error("Failed to generate AI interview response:", err);
+        toast.error(extractApiErrorMessage(err, "Failed to get AI response. Please try again."));
         if (!isMutedRef.current) {
           startListeningRef.current?.();
         }
@@ -216,6 +205,7 @@ export function Interview() {
     async function initSession() {
       try {
         setConnectionStatus("connecting");
+        setSessionError(null);
 
         // 1. Acquire microphone stream for live User audio wave visualizer
         try {
@@ -232,47 +222,39 @@ export function Interview() {
 
         // 2. Fetch detailed interview profile
         if (interviewId) {
-          const backendUrl = getBackendUrl();
           try {
-            let detailsRes: any = null;
-            try {
-              detailsRes = await axios.get(`${backendUrl}/api/v1/interview/details/${interviewId}`, { timeout: 30000 });
-            } catch (dErr: any) {
-              if (dErr.response?.status === 404) {
-                detailsRes = await axios.get(`${backendUrl}/interview/details/${interviewId}`, { timeout: 30000 });
-              } else {
-                throw dErr;
-              }
-            }
-            if (isMounted && detailsRes?.data?.interview) {
-              setCandidateInfo(detailsRes.data.interview);
+            const detailsData = await requestWithApiFallback<{ interview?: any }>(
+              "get",
+              `/interview/details/${interviewId}`,
+              undefined,
+              { timeout: 30000 }
+            );
+            if (isMounted && detailsData?.interview) {
+              setCandidateInfo(detailsData.interview);
             }
           } catch (detailsErr) {
             console.warn("Details fetch notice:", detailsErr);
           }
 
           // 3. Start Gemini interview session on backend
-          let startRes: any = null;
-          try {
-            startRes = await axios.post(`${backendUrl}/api/v1/interview/start/${interviewId}`, {}, { timeout: 45000 });
-          } catch (sErr: any) {
-            if (sErr.response?.status === 404) {
-              startRes = await axios.post(`${backendUrl}/interview/start/${interviewId}`, {}, { timeout: 45000 });
-            } else {
-              throw sErr;
-            }
-          }
+          const startData = await requestWithApiFallback<{
+            success?: boolean;
+            message?: string;
+            id?: string;
+            candidateName?: string;
+            skills?: string[];
+          }>("post", `/interview/start/${interviewId}`, {}, { timeout: 45000 });
 
-          if (isMounted && startRes.data?.success) {
-            const initialGreeting = startRes.data.message;
+          if (isMounted && startData?.success) {
+            const initialGreeting = startData.message || "";
             setCandidateInfo((prev) => ({
-              name: startRes.data.candidateName || prev?.name || "Candidate",
-              skills: startRes.data.skills || prev?.skills || [],
+              name: startData.candidateName || prev?.name || "Candidate",
+              skills: startData.skills || prev?.skills || [],
               ...prev,
             }));
 
             const initialMsg: ChatMessage = {
-              id: startRes.data.id || "initial-ai-msg",
+              id: startData.id || "initial-ai-msg",
               sender: "interviewer",
               text: initialGreeting,
               timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -297,10 +279,13 @@ export function Interview() {
             }, 300);
           }
         }
-      } catch (err) {
+      } catch (err: any) {
         console.error("Interview session initialization error:", err);
         if (isMounted) {
-          setConnectionStatus("connected");
+          setConnectionStatus("disconnected");
+          setSessionError(
+            extractApiErrorMessage(err, "Failed to initialize interview session. Please retry.")
+          );
           setIsInitialized(true);
         }
       }
@@ -317,7 +302,7 @@ export function Interview() {
         mediaStreamRef.current = null;
       }
     };
-  }, [interviewId, speak, cancelSpeech]);
+  }, [interviewId, speak, cancelSpeech, retryToken]);
 
   // Toggle candidate microphone
   const toggleMuteMic = () => {
@@ -393,7 +378,7 @@ export function Interview() {
               <div className="flex items-center gap-2">
                 <h1 className="text-sm sm:text-base font-bold text-slate-100">Live AI Technical Interview</h1>
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-950 text-blue-300 border border-blue-800">
-                  Gemini 3.6 Flash
+                  Gemini 2.5 Flash
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -423,10 +408,65 @@ export function Interview() {
                   connectionStatus === "connected" ? "bg-emerald-400" : "bg-amber-400"
                 }`}
               />
-              <span>{connectionStatus === "connected" ? "HD Voice Connected" : "Connecting Call..."}</span>
+              <span>
+                {connectionStatus === "connected"
+                  ? "HD Voice Connected"
+                  : connectionStatus === "disconnected"
+                  ? "Connection Issue"
+                  : "Connecting Call..."}
+              </span>
             </div>
           </div>
         </div>
+
+        {/* Session connection error banner */}
+        {sessionError && (
+          <div
+            role="alert"
+            className="w-full flex flex-wrap items-center justify-between gap-3 bg-rose-950/80 border border-rose-700/60 rounded-2xl px-4 py-3 text-xs text-rose-200 shadow-lg"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>{sessionError}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  hasInitializedRef.current = false;
+                  setRetryToken((t) => t + 1);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Retry</span>
+              </button>
+              <Link
+                to="/ai-interview"
+                className="px-3 py-1 rounded-xl border border-rose-700 hover:bg-rose-900/60 text-rose-100 font-medium transition-colors"
+              >
+                Back to Setup
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Unsupported STT / Speech Notice */}
+        {(!isSttSupported || speechError) && (
+          <div className="w-full flex items-center justify-between gap-3 bg-amber-950/60 border border-amber-700/50 rounded-2xl px-4 py-2 text-xs text-amber-200">
+            <span>
+              {speechError ||
+                "Browser speech recognition is unavailable here. You can open the Text Chat drawer to type your answers."}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsChatDrawerOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold whitespace-nowrap"
+            >
+              Open Chat
+            </button>
+          </div>
+        )}
 
         {/* Autoplay blocked banner notification */}
         {isAutoplayBlocked && (

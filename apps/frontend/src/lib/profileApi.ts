@@ -1,5 +1,4 @@
-import axios from "axios";
-import { getBackendUrl } from "./config";
+import { requestWithApiFallback } from "./api";
 import {
   PROFILE_ROLE_OPTIONS,
   type ProfileMap,
@@ -68,41 +67,12 @@ export function removeCachedProfile(userId: string, role: ProfileRole): void {
   }
 }
 
-async function requestWithV1Fallback<T>(
-  method: "get" | "put" | "post" | "delete",
-  path: string,
-  data?: unknown,
-  config?: Record<string, unknown>
-): Promise<T> {
-  const baseUrl = getBackendUrl();
-  const primaryUrl = `${baseUrl}/api/v1${path}`;
-  const fallbackUrl = `${baseUrl}${path}`;
-
-  const execute = (url: string) => {
-    if (method === "get") return axios.get<T>(url, config);
-    if (method === "put") return axios.put<T>(url, data, config);
-    if (method === "delete") return axios.delete<T>(url, config);
-    return axios.post<T>(url, data, config);
-  };
-
-  try {
-    const response = await execute(primaryUrl);
-    return response.data;
-  } catch (err: any) {
-    if (err?.response?.status === 404) {
-      const response = await execute(fallbackUrl);
-      return response.data;
-    }
-    throw err;
-  }
-}
-
 export async function fetchAllProfiles(userId: string): Promise<{
   profiles: ProfileMap;
   fromCache: boolean;
 }> {
   try {
-    const data = await requestWithV1Fallback<{
+    const data = await requestWithApiFallback<{
       success: boolean;
       profile?: UserProfile | null;
       profiles?: Partial<ProfileMap>;
@@ -142,7 +112,7 @@ export async function saveProfile(profile: UserProfile): Promise<{
 }> {
   writeCachedProfile(profile);
   try {
-    const data = await requestWithV1Fallback<{ success: boolean; profile: UserProfile }>(
+    const data = await requestWithApiFallback<{ success: boolean; profile: UserProfile }>(
       "put",
       "/profile",
       profile,
@@ -165,7 +135,7 @@ export async function deleteRoleProfile(
 ): Promise<{ deletedRemotely: boolean }> {
   removeCachedProfile(userId, role);
   try {
-    await requestWithV1Fallback<{ success: boolean; deleted: boolean }>(
+    await requestWithApiFallback<{ success: boolean; deleted: boolean }>(
       "delete",
       `/profile/${encodeURIComponent(userId)}/${encodeURIComponent(role)}`,
       undefined,
@@ -190,7 +160,7 @@ export async function uploadResumeForProfile(
     formData.append("userId", userId);
   }
 
-  const res = await requestWithV1Fallback<{
+  const res = await requestWithApiFallback<{
     success: boolean;
     role?: ProfileRole;
     data: Partial<UserProfile>;

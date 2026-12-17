@@ -170,7 +170,10 @@ export function UserCallTile({
           </span>
 
           <button
+            type="button"
             onClick={onToggleMute}
+            aria-label={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+            aria-pressed={isMuted}
             title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
             className={`p-2 rounded-xl border text-xs transition-all ${
               isMuted

@@ -83,7 +83,10 @@ export function CallControlsBar({
       <div className="flex items-center gap-2.5 sm:gap-3">
         {/* Microphone Mute / Unmute Button */}
         <button
+          type="button"
           onClick={onToggleMute}
+          aria-label={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+          aria-pressed={isMuted}
           title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
           className={`flex items-center justify-center w-12 h-12 rounded-2xl transition-all shadow-lg ${
             isMuted
@@ -96,7 +99,10 @@ export function CallControlsBar({
 
         {/* AI Speaker Voice Output Toggle */}
         <button
+          type="button"
           onClick={onToggleAiVoice}
+          aria-label={isAiVoiceMuted ? "Unmute AI Speaker Voice" : "Mute AI Speaker Voice"}
+          aria-pressed={isAiVoiceMuted}
           title={isAiVoiceMuted ? "Unmute AI Speaker Voice" : "Mute AI Speaker Voice"}
           className={`flex items-center justify-center w-12 h-12 rounded-2xl transition-all shadow-lg ${
             isAiVoiceMuted
@@ -109,7 +115,9 @@ export function CallControlsBar({
 
         {/* Replay Last Question Button */}
         <button
+          type="button"
           onClick={onReplayQuestion}
+          aria-label="Replay Last AI Question"
           title="Replay Last AI Question"
           className="flex items-center justify-center w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all hover:ring-2 hover:ring-blue-500/30 shadow-lg"
         >
@@ -118,7 +126,10 @@ export function CallControlsBar({
 
         {/* Optional Chat Drawer Toggle */}
         <button
+          type="button"
           onClick={onToggleChatDrawer}
+          aria-label={isChatDrawerOpen ? "Hide Text Chat" : "Open Fallback Text Chat"}
+          aria-pressed={isChatDrawerOpen}
           title={isChatDrawerOpen ? "Hide Text Chat" : "Open Fallback Text Chat"}
           className={`flex items-center justify-center w-12 h-12 rounded-2xl transition-all shadow-lg ${
             isChatDrawerOpen
@@ -133,7 +144,9 @@ export function CallControlsBar({
       {/* Right: End Call Hangup Button */}
       <div className="flex items-center">
         <button
+          type="button"
           onClick={onEndCall}
+          aria-label="End Call and View Report"
           className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-semibold text-xs sm:text-sm shadow-xl shadow-rose-950/70 transition-all hover:scale-[1.02] active:scale-[0.98]"
         >
           <PhoneOff className="w-4 h-4" />
