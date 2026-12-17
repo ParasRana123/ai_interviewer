@@ -8,6 +8,7 @@ import {
 } from "../services/profile.service";
 import { uploadSingleResumePdf } from "../middleware/upload";
 import { createRateLimiter } from "../middleware/rateLimit";
+import { authenticateRequest, isAuthorizedForUser } from "../middleware/auth";
 
 const router = express.Router();
 
@@ -24,11 +25,20 @@ function isValidUserId(userId: string | undefined): userId is string {
   return Boolean(userId && USER_ID_PATTERN.test(userId));
 }
 
+router.use("/profile", authenticateRequest);
+
 router.get("/profile/:userId", async (req, res) => {
   try {
     const userId = req.params.userId?.trim();
     if (!isValidUserId(userId)) {
       return res.status(400).json({ success: false, error: "Invalid or missing userId parameter" });
+    }
+
+    if (!isAuthorizedForUser(req, userId)) {
+      return res.status(403).json({
+        success: false,
+        error: "Forbidden: you can only access your own profile",
+      });
     }
 
     const profiles = await getProfilesByUserId(userId);
@@ -63,13 +73,21 @@ router.put("/profile", async (req, res) => {
       });
     }
 
-    if (!isValidUserId(parsed.data.userId.trim())) {
+    const targetUserId = parsed.data.userId.trim();
+    if (!isValidUserId(targetUserId)) {
       return res.status(400).json({ success: false, error: "Invalid userId format" });
+    }
+
+    if (!isAuthorizedForUser(req, targetUserId)) {
+      return res.status(403).json({
+        success: false,
+        error: "Forbidden: you can only modify your own profile",
+      });
     }
 
     const profile = await upsertProfile({
       ...parsed.data,
-      userId: parsed.data.userId.trim(),
+      userId: req.auth?.userId || targetUserId,
     });
     return res.status(200).json({
       success: true,
@@ -90,6 +108,13 @@ router.delete("/profile/:userId/:role", async (req, res) => {
     const role = req.params.role?.trim();
     if (!isValidUserId(userId)) {
       return res.status(400).json({ success: false, error: "Invalid or missing userId parameter" });
+    }
+
+    if (!isAuthorizedForUser(req, userId)) {
+      return res.status(403).json({
+        success: false,
+        error: "Forbidden: you can only delete your own profile",
+      });
     }
 
     const parsedRole = ProfileRoleSchema.safeParse(role);
@@ -129,6 +154,13 @@ router.post(
         return res.status(400).json({ success: false, error: "Invalid userId format" });
       }
 
+      if (rawUserId && !isAuthorizedForUser(req, rawUserId)) {
+        return res.status(403).json({
+          success: false,
+          error: "Forbidden: userId mismatch",
+        });
+      }
+
       const rawRole = typeof req.body?.role === "string" ? req.body.role.trim() : "SDE";
       const parsedRole = ProfileRoleSchema.safeParse(rawRole);
       if (!parsedRole.success) {
@@ -138,10 +170,11 @@ router.post(
         });
       }
 
+      const effectiveUserId = req.auth?.userId || rawUserId || undefined;
       const extracted = await extractProfileFromResumeBuffer(
         req.file.buffer,
         req.file.originalname || "resume.pdf",
-        rawUserId || undefined,
+        effectiveUserId,
         parsedRole.data
       );
 

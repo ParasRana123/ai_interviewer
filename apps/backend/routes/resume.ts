@@ -11,6 +11,7 @@ import { calculateResult } from "../result";
 import { startInterviewSession, generateNextInterviewTurn } from "../services/interview.service";
 import { uploadSingleResumePdf } from "../middleware/upload";
 import { createRateLimiter } from "../middleware/rateLimit";
+import { authenticateRequest } from "../middleware/auth";
 
 const router = express.Router();
 
@@ -38,6 +39,9 @@ function isValidInterviewId(id: unknown): id is string {
 
 function sendRouteError(res: express.Response, err: any, fallbackMessage: string) {
   const message = typeof err?.message === "string" ? err.message : fallbackMessage;
+  if (/forbidden/i.test(message)) {
+    return res.status(403).json({ success: false, error: message, message });
+  }
   if (/not found/i.test(message)) {
     return res.status(404).json({ success: false, error: message, message });
   }
@@ -50,7 +54,18 @@ function sendRouteError(res: express.Response, err: any, fallbackMessage: string
   });
 }
 
-router.post("/upload-resume", aiEndpointLimiter, uploadSingleResumePdf, async (req, res) => {
+async function assertInterviewAccess(interviewId: string, req: express.Request) {
+  if (!req.auth?.userId) return;
+  const row = await prisma.interview.findUnique({
+    where: { id: interviewId },
+    select: { userId: true },
+  });
+  if (row?.userId && row.userId !== req.auth.userId) {
+    throw new Error("Forbidden: you do not have access to this interview session");
+  }
+}
+
+router.post("/upload-resume", authenticateRequest, aiEndpointLimiter, uploadSingleResumePdf, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({
@@ -122,6 +137,7 @@ router.post("/upload-resume", aiEndpointLimiter, uploadSingleResumePdf, async (r
 
     const interview = await prisma.interview.create({
       data: {
+        userId: req.auth?.userId ?? null,
         name: enrichedResume.name || "Candidate",
         email: enrichedResume.email || null,
         phone: enrichedResume.phone || null,
@@ -152,7 +168,7 @@ router.post("/upload-resume", aiEndpointLimiter, uploadSingleResumePdf, async (r
   }
 });
 
-router.post("/session/:interviewId", async (req, res) => {
+router.post("/session/:interviewId", authenticateRequest, async (req, res) => {
   if (!isValidInterviewId(req.params.interviewId)) {
     return res.status(400).json({ success: false, error: "Invalid interviewId format" });
   }
@@ -163,12 +179,13 @@ router.post("/session/:interviewId", async (req, res) => {
   });
 });
 
-router.post("/interview/start/:interviewId", aiEndpointLimiter, async (req, res) => {
+router.post("/interview/start/:interviewId", authenticateRequest, aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
     if (!isValidInterviewId(interviewId)) {
       return res.status(400).json({ success: false, error: "Invalid interviewId format" });
     }
+    await assertInterviewAccess(interviewId, req);
     const result = await startInterviewSession(interviewId);
     return res.status(200).json(result);
   } catch (error: any) {
@@ -177,7 +194,7 @@ router.post("/interview/start/:interviewId", aiEndpointLimiter, async (req, res)
   }
 });
 
-router.post("/interview/respond/:interviewId", aiEndpointLimiter, async (req, res) => {
+router.post("/interview/respond/:interviewId", authenticateRequest, aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
     if (!isValidInterviewId(interviewId)) {
@@ -192,6 +209,7 @@ router.post("/interview/respond/:interviewId", aiEndpointLimiter, async (req, re
       });
     }
 
+    await assertInterviewAccess(interviewId, req);
     const result = await generateNextInterviewTurn(interviewId, parsedBody.data.message);
     return res.status(200).json(result);
   } catch (error: any) {
@@ -200,7 +218,7 @@ router.post("/interview/respond/:interviewId", aiEndpointLimiter, async (req, re
   }
 });
 
-router.get("/interview/details/:interviewId", async (req, res) => {
+router.get("/interview/details/:interviewId", authenticateRequest, async (req, res) => {
   try {
     const { interviewId } = req.params;
     if (!isValidInterviewId(interviewId)) {
@@ -218,6 +236,13 @@ router.get("/interview/details/:interviewId", async (req, res) => {
 
     if (!interview) {
       return res.status(404).json({ success: false, error: "Interview not found" });
+    }
+
+    if (interview.userId && req.auth?.userId && interview.userId !== req.auth.userId) {
+      return res.status(403).json({
+        success: false,
+        error: "Forbidden: you do not have access to this interview session",
+      });
     }
 
     return res.status(200).json({
@@ -246,7 +271,7 @@ router.get("/interview/details/:interviewId", async (req, res) => {
   }
 });
 
-router.post("/session1/:interviewId", aiEndpointLimiter, async (req, res) => {
+router.post("/session1/:interviewId", authenticateRequest, aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
     if (!isValidInterviewId(interviewId)) {
@@ -261,6 +286,7 @@ router.post("/session1/:interviewId", aiEndpointLimiter, async (req, res) => {
       });
     }
 
+    await assertInterviewAccess(interviewId, req);
     const result = await generateNextInterviewTurn(interviewId, parsedBody.data.message);
     return res.status(200).json({
       success: true,
@@ -274,7 +300,7 @@ router.post("/session1/:interviewId", aiEndpointLimiter, async (req, res) => {
   }
 });
 
-router.get("/result/:interviewId", aiEndpointLimiter, async (req, res) => {
+router.get("/result/:interviewId", authenticateRequest, aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
     if (!isValidInterviewId(interviewId)) {
@@ -296,6 +322,13 @@ router.get("/result/:interviewId", aiEndpointLimiter, async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Interview not found",
+      });
+    }
+
+    if (interview.userId && req.auth?.userId && interview.userId !== req.auth.userId) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: you do not have access to this interview report",
       });
     }
 

@@ -3,6 +3,12 @@ import { getBackendUrl } from "./config";
 
 export type HttpMethod = "get" | "post" | "put" | "delete";
 
+let authTokenGetter: (() => Promise<string | null>) | null = null;
+
+export function setAuthTokenGetter(getter: (() => Promise<string | null>) | null) {
+  authTokenGetter = getter;
+}
+
 /**
  * Executes an API request against `/api/v1<path>` and falls back to `<path>`
  * if the backend or proxy returns 404 for the versioned prefix.
@@ -18,11 +24,29 @@ export async function requestWithApiFallback<T>(
   const primaryUrl = `${baseUrl}/api/v1${normalizedPath}`;
   const fallbackUrl = `${baseUrl}${normalizedPath}`;
 
+  let mergedConfig: AxiosRequestConfig | undefined = config;
+  if (authTokenGetter) {
+    try {
+      const token = await authTokenGetter();
+      if (token) {
+        mergedConfig = {
+          ...config,
+          headers: {
+            ...(config?.headers || {}),
+            Authorization: `Bearer ${token}`,
+          },
+        };
+      }
+    } catch {
+      // Proceed without Authorization header if token retrieval fails
+    }
+  }
+
   const execute = (url: string) => {
-    if (method === "get") return axios.get<T>(url, config);
-    if (method === "put") return axios.put<T>(url, data, config);
-    if (method === "delete") return axios.delete<T>(url, config);
-    return axios.post<T>(url, data, config);
+    if (method === "get") return axios.get<T>(url, mergedConfig);
+    if (method === "put") return axios.put<T>(url, data, mergedConfig);
+    if (method === "delete") return axios.delete<T>(url, mergedConfig);
+    return axios.post<T>(url, data, mergedConfig);
   };
 
   try {

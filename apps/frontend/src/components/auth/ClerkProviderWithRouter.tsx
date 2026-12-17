@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
-import { ClerkProvider } from "@clerk/react";
+import { useEffect, type ReactNode } from "react";
+import { ClerkProvider, useAuth } from "@clerk/react";
 import { useNavigate } from "react-router";
 import { KeyRound } from "lucide-react";
 import { CLERK_PUBLISHABLE_KEY } from "@/lib/clerk";
+import { setAuthTokenGetter } from "@/lib/api";
 import { useTheme, type Theme } from "@/lib/theme";
 
 /** Clerk widget colours, matched to the app's light/dark tokens in styles/globals.css. */
@@ -38,6 +39,17 @@ const CLERK_VARIABLES: Record<Theme, Record<string, string>> = {
  * so Clerk redirects stay client-side instead of doing full page reloads.
  * Must be rendered inside <BrowserRouter>.
  */
+function AuthTokenBridge({ children }: { children: ReactNode }) {
+  const { getToken } = useAuth();
+
+  useEffect(() => {
+    setAuthTokenGetter(() => getToken());
+    return () => setAuthTokenGetter(null);
+  }, [getToken]);
+
+  return <>{children}</>;
+}
+
 export function ClerkProviderWithRouter({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { theme } = useTheme();
@@ -58,7 +70,7 @@ export function ClerkProviderWithRouter({ children }: { children: ReactNode }) {
       afterSignOutUrl="/"
       appearance={{ variables: CLERK_VARIABLES[theme] }}
     >
-      {children}
+      <AuthTokenBridge>{children}</AuthTokenBridge>
     </ClerkProvider>
   );
 }

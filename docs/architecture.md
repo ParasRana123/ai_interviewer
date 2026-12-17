@@ -219,6 +219,6 @@ sequenceDiagram
 3. **In-Memory Rate Limiter**:
    - *Decision*: Fixed-window IP map inside Express (`middleware/rateLimit.ts`) with no Redis dependency.
    - *Trade-off*: Zero operational overhead on single-instance deployments (Render), but limits are per-process and would require a shared Redis store if horizontally scaled.
-4. **Client-Side Auth Boundary**:
-   - *Decision*: Clerk protects frontend routes (`ProtectedRoute.tsx`) and supplies `user.id` for profile requests; the backend validates `userId` format and `interviewId` UUIDs without requiring `CLERK_SECRET_KEY`.
-   - *Trade-off*: Simplifies deployment setup, with the known trade-off that backend endpoints do not independently verify Clerk session JWTs yet (documented in `SECURITY.md` and the roadmap).
+4. **Clerk RS256 Backend Auth Hardening**:
+   - *Decision*: Frontend attaches Clerk session JWTs via `Authorization: Bearer <token>`; backend (`middleware/auth.ts`) verifies `RS256` signatures using Node/Bun `crypto` against Clerk JWKS or `CLERK_JWT_KEY` and enforces `userId` ownership on `/profile/*` and `Interview.userId`.
+   - *Trade-off*: Zero external auth-SDK runtime dependencies and seamless offline/test mode when `AUTH_REQUIRED=false`, while enabling strict `401`/`403` enforcement in production (`AUTH_REQUIRED=true`).

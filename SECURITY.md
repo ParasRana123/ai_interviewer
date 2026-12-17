@@ -16,9 +16,12 @@ Instead, please report it privately to the repository maintainer via GitHub or e
 - **Input Validation**: Request bodies and route parameters (`interviewId` UUIDs, `userId`, `ProfileRole`, message length bounds, and profile payloads) are validated with Zod and regex checks.
 - **External Query Safety**: LeetCode GraphQL enrichment uses parameterized GraphQL variables (`$username: String!`) and GitHub/Codeforces lookups sanitize handles with `encodeURIComponent`.
 - **CORS & HTTP Headers**: Production mode enforces `ALLOWED_ORIGINS` / `FRONTEND_URL` / `CORS_ORIGIN` / `*.vercel.app`, disables `X-Powered-By`, and sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin`.
-- **Secret Hygiene**: `.env` files are excluded via `.gitignore`; frontend environment variables only store the public Clerk publishable key (`BUN_PUBLIC_CLERK_PUBLISHABLE_KEY`) and backend URL.
+- **Authentication & Ownership Enforcement**:
+  - Frontend attaches the active Clerk session token (`Authorization: Bearer <jwt>`) on every API request via [api.ts](apps/frontend/src/lib/api.ts) and [ClerkProviderWithRouter.tsx](apps/frontend/src/components/auth/ClerkProviderWithRouter.tsx).
+  - Backend middleware ([auth.ts](apps/backend/middleware/auth.ts)) cryptographically verifies Clerk `RS256` JWTs against `CLERK_JWT_KEY` (PEM) or JWKS (`CLERK_JWKS_URL`, `CLERK_PUBLISHABLE_KEY` domain, or `CLERK_SECRET_KEY`), rejects invalid/expired tokens with `401`, and enforces per-user ownership (`403`) on `/profile/*` and user-owned `Interview` sessions.
+  - Set `AUTH_REQUIRED=true` in production to reject unauthenticated requests without a Bearer token.
 
-## Known Auth Boundary & Hardening Roadmap
+## Hardening Roadmap
 
-- Authentication on the frontend is enforced by Clerk (`ProtectedRoute.tsx`), while backend `/profile/*` and `/interview/*` endpoints currently validate `userId` and `interviewId` formats without verifying Clerk Bearer JWTs (`CLERK_SECRET_KEY`).
-- Planned hardening includes adding backend Clerk JWT verification middleware and migrating in-memory rate limiting to a shared store (e.g., Redis) for multi-instance deployments.
+- Migrate in-memory rate limiting ([rateLimit.ts](apps/backend/middleware/rateLimit.ts)) to a shared Redis store when scaling across multiple backend replicas.
+- Add periodic audit logging and automated secret scanning in CI.
