@@ -1,5 +1,5 @@
 import express from "express";
-import multer from "multer";
+import { z } from "zod";
 import { parseResume } from "../services/llm.service";
 import { extractText } from "../services/pdf.service";
 import { extractProfiles } from "../utils/urlExtractor";
@@ -9,112 +9,153 @@ import { getCodeforcesStats } from "../services/codeforces.service";
 import { prisma } from "../prisma/db";
 import { calculateResult } from "../result";
 import { startInterviewSession, generateNextInterviewTurn } from "../services/interview.service";
+import { uploadSingleResumePdf } from "../middleware/upload";
+import { createRateLimiter } from "../middleware/rateLimit";
 
 const router = express.Router();
-const upload = multer();
 
-router.post("/upload-resume", upload.single("resume"), async (req, res) => {
-    try {
-      if (!req.file) {
-        return res.status(400).json({
-          success: false,
-          error: "No resume file uploaded. Please select a PDF file.",
-          message: "No resume file uploaded. Please select a PDF file.",
-        });
-      }
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_CANDIDATE_MESSAGE_LENGTH = 8000;
 
-      let resumeText = "";
-      try {
-        resumeText = await extractText(req.file.buffer);
-      } catch (extractErr) {
-        console.warn("Text extraction notice:", extractErr);
-      }
+const InterviewMessageSchema = z.object({
+  message: z
+    .string()
+    .trim()
+    .min(1, "Message content cannot be empty")
+    .max(MAX_CANDIDATE_MESSAGE_LENGTH, "Message exceeds maximum allowed length"),
+});
 
-      // If text extraction yielded minimal characters, build a friendly fallback candidate representation
-      if (!resumeText || resumeText.trim().length < 5) {
-        console.info("PDF text extraction produced minimal text. Initializing standard candidate profile.");
-        const originalName = req.file.originalname ? req.file.originalname.replace(/\.[^/.]+$/, "") : "Candidate";
-        resumeText = `${originalName}\nSkills: Software Engineering, Problem Solving, Computer Science\nResume Document: Uploaded PDF`;
-      }
+const aiEndpointLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+  keyPrefix: "ai-interview",
+  message: "Too many AI interview requests. Please wait a minute and try again.",
+});
 
-      const parsedResume = await parseResume(resumeText);
-      const profiles = extractProfiles(resumeText);
-      const enrichedResume: any = {
-        ...parsedResume,
-        githubStats: null,
-        leetcodeStats: null,
-        codeforcesStats: null
-      };
+function isValidInterviewId(id: unknown): id is string {
+  return typeof id === "string" && UUID_REGEX.test(id);
+}
 
-      // Fetch coding profiles stats concurrently with 3s timeout
-      const profilePromises: Promise<any>[] = [];
+function sendRouteError(res: express.Response, err: any, fallbackMessage: string) {
+  const message = typeof err?.message === "string" ? err.message : fallbackMessage;
+  if (/not found/i.test(message)) {
+    return res.status(404).json({ success: false, error: message, message });
+  }
+  const safeMessage =
+    process.env.NODE_ENV === "production" ? fallbackMessage : message || fallbackMessage;
+  return res.status(500).json({
+    success: false,
+    error: safeMessage,
+    message: safeMessage,
+  });
+}
 
-      if (profiles.github) {
-        profilePromises.push(
-          getGithuStats(profiles.github)
-            .then((stats) => { enrichedResume.githubStats = stats; })
-            .catch((err) => console.warn("GitHub Stats Notice:", err?.message || err))
-        );
-      }
-      if (profiles.leetcode) {
-        profilePromises.push(
-          getLeetcodeStats(profiles.leetcode)
-            .then((stats) => { enrichedResume.leetcodeStats = stats; })
-            .catch((err) => console.warn("LeetCode Stats Notice:", err?.message || err))
-        );
-      }
-      if (profiles.codeforces) {
-        profilePromises.push(
-          getCodeforcesStats(profiles.codeforces)
-            .then((stats) => { enrichedResume.codeforcesStats = stats; })
-            .catch((err) => console.warn("Codeforces Stats Notice:", err?.message || err))
-        );
-      }
-
-      if (profilePromises.length > 0) {
-        await Promise.allSettled(profilePromises);
-      }
-
-      const interview = await prisma.interview.create({
-        data: {
-          name: enrichedResume.name || "Candidate",
-          email: enrichedResume.email || null,
-          phone: enrichedResume.phone || null,
-          education: enrichedResume.education || [],
-          experience: enrichedResume.experience || [],
-          projects: enrichedResume.projects || [],
-          skills: enrichedResume.skills || [],
-          achievements: enrichedResume.achievements || [],
-          codingProfiles: {
-            ...(enrichedResume.codingProfiles || {}),
-            githubStats: enrichedResume.githubStats,
-            leetcodeStats: enrichedResume.leetcodeStats,
-            codeforcesStats: enrichedResume.codeforcesStats
-          },
-          status: "PRE",
-          score: 0,
-        }
-      });
-
-      return res.status(200).json({
-        success: true,
-        interviewId: interview.id,
-        data: enrichedResume,
-      });
-      
-    } catch (error: any) {
-      console.error("Resume Processing Error:", error);
-      return res.status(500).json({
+router.post("/upload-resume", aiEndpointLimiter, uploadSingleResumePdf, async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
         success: false,
-        error: error?.message || "Failed to process resume",
-        message: error?.message || "Failed to process resume",
+        error: "No resume file uploaded. Please select a PDF file.",
+        message: "No resume file uploaded. Please select a PDF file.",
       });
     }
-  }
-);
 
-// Inform client of pure-Gemini voice & STT architecture
+    let resumeText = "";
+    try {
+      resumeText = await extractText(req.file.buffer);
+    } catch (extractErr) {
+      console.warn("Text extraction notice:", extractErr);
+    }
+
+    if (!resumeText || resumeText.trim().length < 5) {
+      console.info(
+        "PDF text extraction produced minimal text. Initializing standard candidate profile."
+      );
+      const originalName = req.file.originalname
+        ? req.file.originalname.replace(/\.[^/.]+$/, "")
+        : "Candidate";
+      resumeText = `${originalName}\nSkills: Software Engineering, Problem Solving, Computer Science\nResume Document: Uploaded PDF`;
+    }
+
+    const parsedResume = await parseResume(resumeText);
+    const profiles = extractProfiles(resumeText);
+    const enrichedResume: any = {
+      ...parsedResume,
+      githubStats: null,
+      leetcodeStats: null,
+      codeforcesStats: null,
+    };
+
+    const profilePromises: Promise<any>[] = [];
+
+    if (profiles.github) {
+      profilePromises.push(
+        getGithuStats(profiles.github)
+          .then((stats) => {
+            enrichedResume.githubStats = stats;
+          })
+          .catch((err) => console.warn("GitHub Stats Notice:", err?.message || err))
+      );
+    }
+    if (profiles.leetcode) {
+      profilePromises.push(
+        getLeetcodeStats(profiles.leetcode)
+          .then((stats) => {
+            enrichedResume.leetcodeStats = stats;
+          })
+          .catch((err) => console.warn("LeetCode Stats Notice:", err?.message || err))
+      );
+    }
+    if (profiles.codeforces) {
+      profilePromises.push(
+        getCodeforcesStats(profiles.codeforces)
+          .then((stats) => {
+            enrichedResume.codeforcesStats = stats;
+          })
+          .catch((err) => console.warn("Codeforces Stats Notice:", err?.message || err))
+      );
+    }
+
+    if (profilePromises.length > 0) {
+      await Promise.allSettled(profilePromises);
+    }
+
+    const interview = await prisma.interview.create({
+      data: {
+        name: enrichedResume.name || "Candidate",
+        email: enrichedResume.email || null,
+        phone: enrichedResume.phone || null,
+        education: enrichedResume.education || [],
+        experience: enrichedResume.experience || [],
+        projects: enrichedResume.projects || [],
+        skills: enrichedResume.skills || [],
+        achievements: enrichedResume.achievements || [],
+        codingProfiles: {
+          ...(enrichedResume.codingProfiles || {}),
+          githubStats: enrichedResume.githubStats,
+          leetcodeStats: enrichedResume.leetcodeStats,
+          codeforcesStats: enrichedResume.codeforcesStats,
+        },
+        status: "PRE",
+        score: 0,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      interviewId: interview.id,
+      data: enrichedResume,
+    });
+  } catch (error: any) {
+    console.error("Resume Processing Error:", error);
+    return sendRouteError(res, error, "Failed to process resume");
+  }
+});
+
 router.post("/session/:interviewId", async (req, res) => {
+  if (!isValidInterviewId(req.params.interviewId)) {
+    return res.status(400).json({ success: false, error: "Invalid interviewId format" });
+  }
   return res.status(200).json({
     success: true,
     mode: "gemini-speech",
@@ -122,50 +163,50 @@ router.post("/session/:interviewId", async (req, res) => {
   });
 });
 
-router.post("/interview/start/:interviewId", async (req, res) => {
+router.post("/interview/start/:interviewId", aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
-    if (!interviewId) {
-      return res.status(400).json({ success: false, error: "Missing interviewId" });
+    if (!isValidInterviewId(interviewId)) {
+      return res.status(400).json({ success: false, error: "Invalid interviewId format" });
     }
     const result = await startInterviewSession(interviewId);
     return res.status(200).json(result);
   } catch (error: any) {
     console.error("Error starting interview session:", error);
-    return res.status(500).json({
-      success: false,
-      error: error?.message || "Failed to start interview session",
-    });
+    return sendRouteError(res, error, "Failed to start interview session");
   }
 });
 
-router.post("/interview/respond/:interviewId", async (req, res) => {
+router.post("/interview/respond/:interviewId", aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
-    const { message } = req.body;
-
-    if (!interviewId) {
-      return res.status(400).json({ success: false, error: "Missing interviewId" });
+    if (!isValidInterviewId(interviewId)) {
+      return res.status(400).json({ success: false, error: "Invalid interviewId format" });
     }
 
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ success: false, error: "Message content cannot be empty" });
+    const parsedBody = InterviewMessageSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({
+        success: false,
+        error: parsedBody.error.issues[0]?.message || "Message content cannot be empty",
+      });
     }
 
-    const result = await generateNextInterviewTurn(interviewId, message.trim());
+    const result = await generateNextInterviewTurn(interviewId, parsedBody.data.message);
     return res.status(200).json(result);
   } catch (error: any) {
     console.error("Error generating interview response:", error);
-    return res.status(500).json({
-      success: false,
-      error: error?.message || "Failed to generate interview response",
-    });
+    return sendRouteError(res, error, "Failed to generate interview response");
   }
 });
 
 router.get("/interview/details/:interviewId", async (req, res) => {
   try {
     const { interviewId } = req.params;
+    if (!isValidInterviewId(interviewId)) {
+      return res.status(400).json({ success: false, error: "Invalid interviewId format" });
+    }
+
     const interview = await prisma.interview.findUnique({
       where: { id: interviewId },
       include: {
@@ -201,24 +242,26 @@ router.get("/interview/details/:interviewId", async (req, res) => {
     });
   } catch (error: any) {
     console.error("Error fetching interview details:", error);
-    return res.status(500).json({ success: false, error: "Failed to fetch details" });
+    return sendRouteError(res, error, "Failed to fetch interview details");
   }
 });
 
-router.post("/session1/:interviewId", async (req, res) => {
+router.post("/session1/:interviewId", aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
-    const { message } = req.body;
-
-    if (!interviewId) {
-      return res.status(400).json({ success: false, error: "Missing interviewId parameter" });
+    if (!isValidInterviewId(interviewId)) {
+      return res.status(400).json({ success: false, error: "Invalid interviewId format" });
     }
 
-    if (!message || typeof message !== "string" || !message.trim()) {
-      return res.status(400).json({ success: false, error: "Message content cannot be empty" });
+    const parsedBody = InterviewMessageSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({
+        success: false,
+        error: parsedBody.error.issues[0]?.message || "Message content cannot be empty",
+      });
     }
 
-    const result = await generateNextInterviewTurn(interviewId, message.trim());
+    const result = await generateNextInterviewTurn(interviewId, parsedBody.data.message);
     return res.status(200).json({
       success: true,
       message: "User transcript processed",
@@ -227,14 +270,18 @@ router.post("/session1/:interviewId", async (req, res) => {
     });
   } catch (error: any) {
     console.error("Error in session1 turn:", error);
-    return res.status(500).json({ success: false, error: "Failed to process interview response" });
+    return sendRouteError(res, error, "Failed to process interview response");
   }
 });
 
-router.get("/result/:interviewId", async (req, res) => {
+router.get("/result/:interviewId", aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
-    let interview = await prisma.interview.findFirst({
+    if (!isValidInterviewId(interviewId)) {
+      return res.status(400).json({ success: false, message: "Invalid interviewId format" });
+    }
+
+    const interview = await prisma.interview.findFirst({
       where: {
         id: interviewId,
       },
@@ -247,6 +294,7 @@ router.get("/result/:interviewId", async (req, res) => {
 
     if (!interview) {
       return res.status(404).json({
+        success: false,
         message: "Interview not found",
       });
     }
@@ -256,7 +304,6 @@ router.get("/result/:interviewId", async (req, res) => {
     let improvements: string[] = [];
     let score = interview.score || 0;
 
-    // Parse existing structured JSON feedback if present
     if (interview.feedback) {
       try {
         const parsed = JSON.parse(interview.feedback);
@@ -265,12 +312,11 @@ router.get("/result/:interviewId", async (req, res) => {
           strengths = Array.isArray(parsed.strengths) ? parsed.strengths : [];
           improvements = Array.isArray(parsed.improvements) ? parsed.improvements : [];
         }
-      } catch (e) {
+      } catch {
         // Plain text feedback legacy format
       }
     }
 
-    // If interview is not yet calculated or status is not DONE, compute it now
     if (interview.status !== "DONE" || !interview.feedback || score === 0) {
       const evaluation = await calculateResult(
         interview.conversations.map((c) => ({
@@ -317,7 +363,7 @@ router.get("/result/:interviewId", async (req, res) => {
     });
   } catch (err: any) {
     console.error("Error generating interview result:", err);
-    return res.status(500).json({ message: "Failed to generate interview report" });
+    return res.status(500).json({ success: false, message: "Failed to generate interview report" });
   }
 });
 

@@ -1,35 +1,44 @@
 import axios from "axios";
 
-export async function getLeetcodeStats(username: string) {
-    try {
-        const query = `
-        query {
-          matchedUser(username: "${username}") {
-            submitStats {
-              acSubmissionNum {
-                difficulty
-                count
-              }
+const HANDLE_PATTERN = /^[a-zA-Z0-9._-]{1,64}$/;
+
+export function buildLeetcodeQueryPayload(username: string) {
+  return {
+    query: `
+      query getUserProfile($username: String!) {
+        matchedUser(username: $username) {
+          submitStats {
+            acSubmissionNum {
+              difficulty
+              count
             }
           }
         }
-      `;
+      }
+    `,
+    variables: { username },
+  };
+}
 
-      const { data } = await axios.post(
-        "https://leetcode.com/graphql",
-        { query },
-        {
-          headers: {
-            "Content-Type": "application/json",
-            "Referer": "https://leetcode.com",
-            "User-Agent": "Mozilla/5.0",
-          },
-          timeout: 5000,
-        }
-      );
-      return data?.data?.matchedUser?.submitStats?.acSubmissionNum || data;
-    } catch (err: any) {
-        console.warn(`Could not fetch LeetCode stats for ${username}:`, err?.message || err);
-        return null;
-    }
+export async function getLeetcodeStats(username: string) {
+  const clean = username.trim();
+  if (!HANDLE_PATTERN.test(clean)) {
+    return null;
+  }
+
+  try {
+    const payload = buildLeetcodeQueryPayload(clean);
+    const { data } = await axios.post("https://leetcode.com/graphql", payload, {
+      headers: {
+        "Content-Type": "application/json",
+        Referer: "https://leetcode.com",
+        "User-Agent": "AI-Interviewer-App",
+      },
+      timeout: 5000,
+    });
+    return data?.data?.matchedUser?.submitStats?.acSubmissionNum || null;
+  } catch (err: any) {
+    console.warn(`Could not fetch LeetCode stats for ${clean}:`, err?.message || err);
+    return null;
+  }
 }
