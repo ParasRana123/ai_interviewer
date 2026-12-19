@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { normalizeParsedResume, parseResume } from "../services/llm.service";
 import { formatProfileRecord } from "../services/profile.service";
-import { ProfilePayloadSchema } from "../types/resume.schema";
+import { CreateInterviewFromProfileSchema, ProfilePayloadSchema } from "../types/resume.schema";
 
 describe("Profile Resume Extraction & Validation", () => {
   it("should normalize education, experience, and project fields from parsed resume data", () => {
@@ -199,5 +199,32 @@ Led backend architecture.
     expect(formatted.education[0]?.gpa).toBe("4.0");
     expect(formatted.projects[0]?.name).toBe("Compiler");
     expect(formatted.experience).toEqual([]);
+  });
+
+  it("should validate CreateInterviewFromProfileSchema duration and interviewerStyle", () => {
+    const valid = CreateInterviewFromProfileSchema.safeParse({
+      role: "ML",
+      targetRole: "Staff ML Engineer",
+      durationMinutes: 45,
+      interviewerStyle: "TOUGH",
+      fullName: "Paras Rana",
+    });
+    expect(valid.success).toBe(true);
+
+    const badDuration = CreateInterviewFromProfileSchema.safeParse({
+      role: "SDE",
+      durationMinutes: 25,
+      interviewerStyle: "FRIENDLY",
+      fullName: "Paras Rana",
+    });
+    expect(badDuration.success).toBe(false);
+
+    const badStyle = CreateInterviewFromProfileSchema.safeParse({
+      role: "SDE",
+      durationMinutes: 30,
+      interviewerStyle: "AGGRESSIVE",
+      fullName: "Paras Rana",
+    });
+    expect(badStyle.success).toBe(false);
   });
 });

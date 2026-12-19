@@ -162,5 +162,30 @@ describe("Backend HTTP API Integration & Validation", () => {
       body: JSON.stringify({ role: "SDE", fullName: "   " }),
     });
     expect(invalidCreateRes.status).toBe(400);
+
+    const invalidDurationRes = await fetch(`${baseUrl}/api/v1/interview/create-from-profile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        role: "ML",
+        targetRole: "ML Engineer",
+        durationMinutes: 20,
+        interviewerStyle: "REALISTIC",
+        fullName: "Alex Rivera",
+      }),
+    });
+    expect(invalidDurationRes.status).toBe(400);
+
+    const invalidStyleRes = await fetch(`${baseUrl}/api/v1/interview/create-from-profile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        role: "SDE",
+        durationMinutes: 30,
+        interviewerStyle: "UNKNOWN_STYLE",
+        fullName: "Alex Rivera",
+      }),
+    });
+    expect(invalidStyleRes.status).toBe(400);
   });
 });
