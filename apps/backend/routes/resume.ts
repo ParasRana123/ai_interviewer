@@ -9,6 +9,11 @@ import { getCodeforcesStats } from "../services/codeforces.service";
 import { prisma } from "../prisma/db";
 import { calculateResult } from "../result";
 import { startInterviewSession, generateNextInterviewTurn } from "../services/interview.service";
+import { extractProfileFromResumeBuffer } from "../services/profile.service";
+import {
+  CreateInterviewFromProfileSchema,
+  ProfileRoleSchema,
+} from "../types/resume.schema";
 import { uploadSingleResumePdf } from "../middleware/upload";
 import { createRateLimiter } from "../middleware/rateLimit";
 import { authenticateRequest } from "../middleware/auth";
@@ -135,9 +140,14 @@ router.post("/upload-resume", authenticateRequest, aiEndpointLimiter, uploadSing
       await Promise.allSettled(profilePromises);
     }
 
+    const rawRole = typeof req.body?.role === "string" ? req.body.role.trim() : "SDE";
+    const parsedRole = ProfileRoleSchema.safeParse(rawRole);
+    const interviewRole = parsedRole.success ? parsedRole.data : "SDE";
+
     const interview = await prisma.interview.create({
       data: {
         userId: req.auth?.userId ?? null,
+        role: interviewRole,
         name: enrichedResume.name || "Candidate",
         email: enrichedResume.email || null,
         phone: enrichedResume.phone || null,
@@ -160,6 +170,7 @@ router.post("/upload-resume", authenticateRequest, aiEndpointLimiter, uploadSing
     return res.status(200).json({
       success: true,
       interviewId: interview.id,
+      role: interview.role,
       data: enrichedResume,
     });
   } catch (error: any) {
@@ -167,6 +178,146 @@ router.post("/upload-resume", authenticateRequest, aiEndpointLimiter, uploadSing
     return sendRouteError(res, error, "Failed to process resume");
   }
 });
+
+router.post(
+  "/interview/parse-preview",
+  authenticateRequest,
+  aiEndpointLimiter,
+  uploadSingleResumePdf,
+  async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          error: "No resume file uploaded. Please select a PDF file.",
+        });
+      }
+
+      const rawRole = typeof req.body?.role === "string" ? req.body.role.trim() : "SDE";
+      const parsedRole = ProfileRoleSchema.safeParse(rawRole);
+      if (!parsedRole.success) {
+        return res.status(400).json({
+          success: false,
+          error: "Invalid interview role. Expected SDE, ML, or DATA_ENGINEER.",
+        });
+      }
+
+      const extracted = await extractProfileFromResumeBuffer(
+        req.file.buffer,
+        req.file.originalname || "resume.pdf",
+        undefined,
+        parsedRole.data
+      );
+
+      return res.status(200).json({
+        success: true,
+        role: parsedRole.data,
+        data: extracted,
+      });
+    } catch (error: any) {
+      console.error("Interview Preview Parse Error:", error);
+      return sendRouteError(res, error, "Failed to parse resume preview");
+    }
+  }
+);
+
+router.post(
+  "/interview/create-from-profile",
+  authenticateRequest,
+  aiEndpointLimiter,
+  async (req, res) => {
+    try {
+      const parsed = CreateInterviewFromProfileSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({
+          success: false,
+          error: parsed.error.issues[0]?.message || "Invalid interview profile payload",
+          details: parsed.error.flatten(),
+        });
+      }
+
+      const payload = parsed.data;
+      const profileLinksText = [
+        payload.githubUrl,
+        payload.linkedinUrl,
+        payload.portfolioUrl,
+        payload.professionalSummary,
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const extractedLinks = extractProfiles(profileLinksText);
+      const codingStats: Record<string, any> = {
+        github: payload.githubUrl || null,
+        linkedin: payload.linkedinUrl || null,
+        portfolio: payload.portfolioUrl || null,
+        githubStats: null,
+        leetcodeStats: null,
+        codeforcesStats: null,
+      };
+
+      const enrichmentTasks: Promise<void>[] = [];
+      if (extractedLinks.github) {
+        enrichmentTasks.push(
+          getGithuStats(extractedLinks.github)
+            .then((stats) => {
+              codingStats.githubStats = stats;
+            })
+            .catch(() => {})
+        );
+      }
+      if (extractedLinks.leetcode) {
+        enrichmentTasks.push(
+          getLeetcodeStats(extractedLinks.leetcode)
+            .then((stats) => {
+              codingStats.leetcodeStats = stats;
+            })
+            .catch(() => {})
+        );
+      }
+      if (extractedLinks.codeforces) {
+        enrichmentTasks.push(
+          getCodeforcesStats(extractedLinks.codeforces)
+            .then((stats) => {
+              codingStats.codeforcesStats = stats;
+            })
+            .catch(() => {})
+        );
+      }
+
+      if (enrichmentTasks.length > 0) {
+        await Promise.allSettled(enrichmentTasks);
+      }
+
+      const interview = await prisma.interview.create({
+        data: {
+          userId: req.auth?.userId ?? null,
+          role: payload.role,
+          name: payload.fullName.trim(),
+          email: payload.email.trim() || null,
+          phone: payload.phone.trim() || null,
+          education: payload.education,
+          experience: payload.experience,
+          projects: payload.projects,
+          skills: payload.skills,
+          achievements: payload.achievements,
+          codingProfiles: codingStats,
+          status: "PRE",
+          score: 0,
+        },
+      });
+
+      return res.status(200).json({
+        success: true,
+        interviewId: interview.id,
+        role: interview.role,
+      });
+    } catch (error: any) {
+      console.error("Create Interview From Profile Error:", error);
+      return sendRouteError(res, error, "Failed to create interview session");
+    }
+  }
+);
 
 router.post("/session/:interviewId", authenticateRequest, async (req, res) => {
   if (!isValidInterviewId(req.params.interviewId)) {
@@ -249,6 +400,7 @@ router.get("/interview/details/:interviewId", authenticateRequest, async (req, r
       success: true,
       interview: {
         id: interview.id,
+        role: interview.role,
         name: interview.name,
         email: interview.email,
         education: interview.education,

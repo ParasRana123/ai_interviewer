@@ -176,5 +176,22 @@ export const ProfilePayloadSchema = z.object({
   achievements: z.array(z.string()).default([]),
 });
 
+export const CreateInterviewFromProfileSchema = z.object({
+  role: ProfileRoleSchema.default("SDE"),
+  fullName: z.string().trim().min(1, "Full name is required"),
+  email: z.string().optional().default(""),
+  phone: z.string().optional().default(""),
+  linkedinUrl: z.string().optional().default(""),
+  githubUrl: z.string().optional().default(""),
+  portfolioUrl: z.string().optional().default(""),
+  professionalSummary: z.string().optional().default(""),
+  education: z.array(ProfileEducationInputSchema).default([]),
+  experience: z.array(ProfileExperienceInputSchema).default([]),
+  projects: z.array(ProfileProjectInputSchema).default([]),
+  skills: z.array(z.string()).default([]),
+  achievements: z.array(z.string()).default([]),
+});
+
 export type Resume = z.infer<typeof ResumeSchema>;
 export type ProfilePayload = z.infer<typeof ProfilePayloadSchema>;
+export type CreateInterviewFromProfilePayload = z.infer<typeof CreateInterviewFromProfileSchema>;

@@ -113,4 +113,54 @@ describe("Backend HTTP API Integration & Validation", () => {
     });
     expect(emptyMsgRes.status).toBe(400);
   });
+
+  it("validates /interview/parse-preview and /interview/create-from-profile inputs", async () => {
+    const emptyPreviewRes = await fetch(`${baseUrl}/api/v1/interview/parse-preview`, {
+      method: "POST",
+    });
+    expect(emptyPreviewRes.status).toBe(400);
+
+    const badRoleForm = new FormData();
+    badRoleForm.append(
+      "resume",
+      new Blob(["%PDF-1.4\nBT (Test Resume) ET"], { type: "application/pdf" }),
+      "resume.pdf"
+    );
+    badRoleForm.append("role", "INVALID_ROLE");
+    const badRolePreviewRes = await fetch(`${baseUrl}/api/v1/interview/parse-preview`, {
+      method: "POST",
+      body: badRoleForm,
+    });
+    expect(badRolePreviewRes.status).toBe(400);
+
+    const validForm = new FormData();
+    validForm.append(
+      "resume",
+      new Blob(["%PDF-1.4\nBT (Alex Rivera\nalex@example.com\nTypeScript React) ET"], {
+        type: "application/pdf",
+      }),
+      "alex.pdf"
+    );
+    validForm.append("role", "ML");
+    const okPreviewRes = await fetch(`${baseUrl}/api/v1/interview/parse-preview`, {
+      method: "POST",
+      body: validForm,
+    });
+    expect(okPreviewRes.status).toBe(200);
+    const previewJson = (await okPreviewRes.json()) as {
+      success: boolean;
+      role: string;
+      data: { resumeFileName: string };
+    };
+    expect(previewJson.success).toBe(true);
+    expect(previewJson.role).toBe("ML");
+    expect(previewJson.data.resumeFileName).toBe("alex.pdf");
+
+    const invalidCreateRes = await fetch(`${baseUrl}/api/v1/interview/create-from-profile`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "SDE", fullName: "   " }),
+    });
+    expect(invalidCreateRes.status).toBe(400);
+  });
 });
