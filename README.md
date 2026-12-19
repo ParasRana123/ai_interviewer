@@ -65,16 +65,25 @@ For full module details, database ER diagrams, and voice sequence diagrams, see 
 
 1. **Authenticate**: Sign in or sign up via Clerk (`/sign-in`, `/sign-up`).
 2. **Build Profile (`/profile`)**: Fill in Personal & Contact Information and optionally upload role-specific PDF resumes under **SDE Resume**, **ML Resume**, or **Data Engineer Resume** to auto-populate Education, Work Experience, Projects, Skills, and Achievements.
-3. **Start Interview (`/ai-interview`)**: Upload a PDF resume; the backend parses it, fetches public coding stats, creates an `Interview` record, and navigates to `/interview/:interviewId`.
+3. **Start Interview (`/ai-interview` → `/ai-interview/:role`)**: Choose **SDE Interview**, **ML Interview**, or **Data Engineer Interview**. If a profile already exists for that role, all details load automatically into an editable preview (with an option to swap the resume for that session); if not, upload a PDF resume right there to extract and review details before starting.
 4. **Live Interview (`/interview/:interviewId`)**: The AI interviewer delivers a personalized greeting over TTS; the candidate speaks via microphone (or types in the fallback chat drawer) across multi-turn follow-up questions.
 5. **Evaluation Report (`/result/:interviewId`)**: End the call to compute and inspect the score, strengths, improvement areas, and exportable `.md` / `.json` transcript.
 
 ---
 
+## Demo & UI Walkthrough
 ## Demo & Screenshots Walkthrough
 
+| Route | View |
+| :--- | :--- |
+| `/` | Signed-out landing page (`Landing.tsx`) or signed-in toolkit hub (`Home.tsx`) |
+| `/profile` | Personal & Contact Information + `SDE Resume` / `ML Resume` / `Data Engineer Resume` tabs |
+| `/ai-interview` | Drag-and-drop PDF resume upload with backend health check & URL settings modal |
+| `/interview/:interviewId` | 2-tile AI & Candidate voice call interface, live captions strip, call controls, and text drawer |
+| `/result/:interviewId` | Scored evaluation dashboard with strengths, improvements, transcript log, and `.md`/`.json` export |
 ### Interactive Walkthrough
 
+> **Note**: Add live deployment links or screenshots in this section once your Vercel/Render URLs are published.
 ![AI Technical Interviewer Walkthrough](docs/assets/demo-walkthrough.gif)
 
 ### Screen-by-Screen Tour
@@ -207,6 +216,8 @@ All routes are mounted under `/api/v1`, `/api`, and `/` for proxy compatibility:
 | :--- | :--- | :--- |
 | `GET` | `/health` | Service health check and uptime |
 | `POST` | `/api/v1/upload-resume` | Upload PDF (`resume`), parse & enrich coding profiles, create `Interview` |
+| `POST` | `/api/v1/interview/parse-preview` | Parse PDF (`resume`) + `role` into preview JSON without saving to `/profile` |
+| `POST` | `/api/v1/interview/create-from-profile` | Create a role-tailored `Interview` session from reviewed/edited profile JSON |
 | `POST` | `/api/v1/interview/start/:interviewId` | Generate opening AI greeting and transition session to `INPROGRESS` |
 | `POST` | `/api/v1/interview/respond/:interviewId` | Submit candidate answer (`{ message }`) and receive next interview turn |
 | `GET` | `/api/v1/interview/details/:interviewId` | Fetch interview metadata and conversation history |
@@ -240,7 +251,7 @@ All routes are mounted under `/api/v1`, `/api`, and `/` for proxy compatibility:
 │   │   └── result.ts            # Interview transcript evaluator
 │   └── frontend/
 │       └── src/
-│           ├── components/      # Home, Landing, Profile, Form, Interview, Result, Call UI
+│           ├── components/      # Home, Landing, Profile, InterviewRoleSelect, RoleInterviewSetup, Interview, Result, Call UI
 │           └── lib/             # API client, config, Clerk helper, theme, Web Speech hooks
 ├── docs/
 │   ├── assets/                  # Captured screenshots & animated walkthrough GIF
@@ -261,7 +272,6 @@ All routes are mounted under `/api/v1`, `/api`, and `/` for proxy compatibility:
 
 ## Roadmap
 
-- Allow starting an AI Interview directly from a saved **SDE / ML / Data Engineer** profile without re-uploading a PDF.
 - Implement the **Roast My Resume** and **Improve My Resume** tools currently marked as *Coming soon* in `Home.tsx` and `Navbar.tsx`.
 - Support distributed rate limiting (e.g., Redis store) for multi-instance backend deployments.
 
