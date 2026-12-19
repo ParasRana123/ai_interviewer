@@ -16,24 +16,33 @@ datasource db {
 }
 
 model Interview {
-  id             String @id @default(uuid())
-  userId         String?
-  role           ProfileRole @default(SDE)
-  name           String?
-  email          String? 
-  phone          String?
-  education      Json?
-  experience     Json?
-  projects       Json?
-  skills         Json?
-  achievements   Json?
-  codingProfiles Json?
-  status         InterviewStatus @default(PRE)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  conversations  Message[]
-  score          Int          @default(0)
-  feedback       String?
+  id               String           @id @default(uuid())
+  userId           String?
+  role             ProfileRole      @default(SDE)
+  targetRole       String?
+  durationMinutes  Int              @default(30)
+  interviewerStyle InterviewerStyle @default(REALISTIC)
+  name             String?
+  email            String? 
+  phone            String?
+  education        Json?
+  experience       Json?
+  projects         Json?
+  skills           Json?
+  achievements     Json?
+  codingProfiles   Json?
+  status           InterviewStatus  @default(PRE)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  conversations    Message[]
+  score            Int              @default(0)
+  feedback         String?
+}
+
+enum InterviewerStyle {
+  FRIENDLY
+  REALISTIC
+  TOUGH
 }
 
 enum InterviewStatus {
