@@ -4,13 +4,13 @@ import { useUser } from "@clerk/react";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   FileText,
   Globe,
   Linkedin,
   Loader2,
   Mail,
-  Mic,
   Phone,
   Sparkles,
   UploadCloud,
@@ -25,10 +25,10 @@ import { ExperienceSection } from "./profile/ExperienceSection";
 import { ProjectsSection } from "./profile/ProjectsSection";
 import { SkillsAchievementsSection } from "./profile/SkillsAchievementsSection";
 import { INTERVIEW_ROLE_CARDS } from "./InterviewRoleSelect";
-import { fetchAllProfiles, saveProfile } from "@/lib/profileApi";
+import { fetchAllProfiles } from "@/lib/profileApi";
 import {
-  createInterviewFromProfile,
   parseResumeForInterviewPreview,
+  saveInterviewDraftToSession,
 } from "@/lib/interviewApi";
 import { extractApiErrorMessage } from "@/lib/api";
 import {
@@ -194,7 +194,7 @@ export function RoleInterviewSetup() {
 
   async function handleStartInterview(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!resolvedRole) return;
+    if (!resolvedRole || !roleSlug) return;
 
     const finalProfile: UserProfile = {
       ...draftProfile,
@@ -205,15 +205,13 @@ export function RoleInterviewSetup() {
 
     setStartingInterview(true);
     try {
-      if (saveBackToProfile && finalProfile.userId) {
-        await saveProfile(finalProfile).catch(() => {});
-      }
-
-      const { interviewId } = await createInterviewFromProfile(finalProfile);
-      toast.success(`Starting your ${roleCard.title}...`);
-      navigate(`/interview/${interviewId}`);
-    } catch (err: any) {
-      toast.error(extractApiErrorMessage(err, "Could not start interview session."));
+      saveInterviewDraftToSession(resolvedRole, finalProfile);
+      navigate(`/ai-interview/${roleSlug}/check`, {
+        state: {
+          draftProfile: finalProfile,
+          saveBackToProfile,
+        },
+      });
     } finally {
       setStartingInterview(false);
     }
@@ -291,8 +289,8 @@ export function RoleInterviewSetup() {
                 </>
               ) : (
                 <>
-                  <Mic className="w-4 h-4" />
-                  <span>Start {roleCard.title}</span>
+                  <span>Continue to Audio Check</span>
+                  <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </Button>
@@ -586,8 +584,8 @@ export function RoleInterviewSetup() {
                   </>
                 ) : (
                   <>
-                    <Mic className="w-4 h-4" />
-                    <span>Start {roleCard.title}</span>
+                    <span>Continue to Audio Check</span>
+                    <ArrowRight className="w-4 h-4" />
                   </>
                 )}
               </Button>

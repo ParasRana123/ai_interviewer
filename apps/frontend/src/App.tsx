@@ -8,6 +8,7 @@ import { Home } from "./components/Home";
 import { Landing } from "./components/Landing";
 import { InterviewRoleSelect } from "./components/InterviewRoleSelect";
 import { RoleInterviewSetup } from "./components/RoleInterviewSetup";
+import { InterviewPreCheck } from "./components/InterviewPreCheck";
 import { Profile } from "./components/Profile";
 import { Result } from "./components/Result";
 import { Interview } from "./components/Interview";
@@ -60,6 +61,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <RoleInterviewSetup />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ai-interview/:role/check"
+                element={
+                  <ProtectedRoute>
+                    <InterviewPreCheck />
                   </ProtectedRoute>
                 }
               />

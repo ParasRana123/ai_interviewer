@@ -30,6 +30,9 @@ export function Interview() {
   const [candidateInfo, setCandidateInfo] = useState<{
     name: string;
     role?: "SDE" | "ML" | "DATA_ENGINEER";
+    targetRole?: string;
+    durationMinutes?: number;
+    interviewerStyle?: "FRIENDLY" | "REALISTIC" | "TOUGH";
     skills: string[];
     education?: any;
     projects?: any;
@@ -244,6 +247,9 @@ export function Interview() {
             id?: string;
             candidateName?: string;
             role?: "SDE" | "ML" | "DATA_ENGINEER";
+            targetRole?: string;
+            durationMinutes?: number;
+            interviewerStyle?: "FRIENDLY" | "REALISTIC" | "TOUGH";
             skills?: string[];
           }>("post", `/interview/start/${interviewId}`, {}, { timeout: 45000 });
 
@@ -252,6 +258,9 @@ export function Interview() {
             setCandidateInfo((prev) => ({
               name: startData.candidateName || prev?.name || "Candidate",
               role: startData.role || prev?.role,
+              targetRole: startData.targetRole || prev?.targetRole,
+              durationMinutes: startData.durationMinutes || prev?.durationMinutes,
+              interviewerStyle: startData.interviewerStyle || prev?.interviewerStyle,
               skills: startData.skills || prev?.skills || [],
               ...prev,
             }));
@@ -378,9 +387,11 @@ export function Interview() {
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-sm sm:text-base font-bold text-slate-100">
-                  {candidateInfo?.role === "ML"
+                  {candidateInfo?.targetRole
+                    ? `Live Interview: ${candidateInfo.targetRole}`
+                    : candidateInfo?.role === "ML"
                     ? "Live ML Technical Interview"
                     : candidateInfo?.role === "DATA_ENGINEER"
                     ? "Live Data Engineer Interview"
@@ -389,6 +400,11 @@ export function Interview() {
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-950 text-blue-300 border border-blue-800">
                   Gemini 2.5 Flash
                 </span>
+                {candidateInfo?.interviewerStyle && (
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 capitalize">
+                    {candidateInfo.interviewerStyle.toLowerCase()} style
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-slate-400">
                 {candidateInfo?.name ? `Candidate: ${candidateInfo.name}` : "Real-Time AI Voice Assessment"}
@@ -548,6 +564,7 @@ export function Interview() {
           liveTranscript={liveTranscript}
           onManualCommitTranscript={commitTranscript}
           isAiThinking={isAiThinking}
+          durationMinutes={candidateInfo?.durationMinutes}
         />
       </footer>
 

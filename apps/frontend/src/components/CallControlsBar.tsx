@@ -23,6 +23,7 @@ interface CallControlsBarProps {
   liveTranscript?: string;
   onManualCommitTranscript?: () => void;
   isAiThinking: boolean;
+  durationMinutes?: number;
 }
 
 export function CallControlsBar({
@@ -37,6 +38,7 @@ export function CallControlsBar({
   liveTranscript,
   onManualCommitTranscript,
   isAiThinking,
+  durationMinutes,
 }: CallControlsBarProps) {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
@@ -64,7 +66,10 @@ export function CallControlsBar({
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
           <span className="font-semibold text-emerald-400 uppercase tracking-wider text-[10px]">Live Call</span>
           <span className="text-slate-500">•</span>
-          <span className="font-mono text-slate-200 font-medium">{formatTime(elapsedSeconds)}</span>
+          <span className="font-mono text-slate-200 font-medium">
+            {formatTime(elapsedSeconds)}
+            {durationMinutes ? ` / ${durationMinutes}:00` : ""}
+          </span>
         </div>
 
         {hasLiveTranscript && onManualCommitTranscript && (
