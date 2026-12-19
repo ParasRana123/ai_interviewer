@@ -65,7 +65,7 @@ For full module details, database ER diagrams, and voice sequence diagrams, see 
 
 1. **Authenticate**: Sign in or sign up via Clerk (`/sign-in`, `/sign-up`).
 2. **Build Profile (`/profile`)**: Fill in Personal & Contact Information and optionally upload role-specific PDF resumes under **SDE Resume**, **ML Resume**, or **Data Engineer Resume** to auto-populate Education, Work Experience, Projects, Skills, and Achievements.
-3. **Start Interview (`/ai-interview` → `/ai-interview/:role`)**: Choose **SDE Interview**, **ML Interview**, or **Data Engineer Interview**. If a profile already exists for that role, all details load automatically into an editable preview (with an option to swap the resume for that session); if not, upload a PDF resume right there to extract and review details before starting.
+3. **Start Interview (`/ai-interview` → `/ai-interview/:role` → `/ai-interview/:role/check`)**: Choose **SDE Interview**, **ML Interview**, or **Data Engineer Interview**. Review/edit your pre-filled profile (or upload a PDF resume), then complete the quick Microphone/Speaker audio check and select your target role, length (`15` / `30` / `45` min), and interviewer style (`Friendly` / `Realistic` / `Tough`) before joining.
 4. **Live Interview (`/interview/:interviewId`)**: The AI interviewer delivers a personalized greeting over TTS; the candidate speaks via microphone (or types in the fallback chat drawer) across multi-turn follow-up questions.
 5. **Evaluation Report (`/result/:interviewId`)**: End the call to compute and inspect the score, strengths, improvement areas, and exportable `.md` / `.json` transcript.
 
