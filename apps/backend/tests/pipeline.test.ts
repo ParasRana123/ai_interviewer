@@ -154,4 +154,28 @@ describe("Gemini Interview Pipeline & Services", () => {
     const uniquePrefixes = new Set(first30Chars);
     expect(uniquePrefixes.size).toBeGreaterThanOrEqual(3);
   });
+
+  it("should tailor fallback questions to ML and DATA_ENGINEER interview roles", () => {
+    const mlContext: DialogContext = {
+      candidateName: "Paras",
+      role: "ML",
+      skills: [],
+      projects: [],
+      experience: [],
+      history: [],
+    };
+    const mlReply = generateContextualFallback(mlContext, "We trained a gradient boosted model on tabular features.");
+    expect(mlReply.toLowerCase()).toMatch(/model|training|feature|skew|offline/);
+
+    const deContext: DialogContext = {
+      candidateName: "Paras",
+      role: "DATA_ENGINEER",
+      skills: [],
+      projects: [],
+      experience: [],
+      history: [],
+    };
+    const deReply = generateContextualFallback(deContext, "We partitioned daily events into parquet tables.");
+    expect(deReply.toLowerCase()).toMatch(/partition|etl|pipeline|streaming|data/);
+  });
 });

@@ -8,8 +8,11 @@ export type CandidateIntent =
   | "BRIEF_RESPONSE"
   | "WRAP_UP";
 
+export type InterviewRoleType = "SDE" | "ML" | "DATA_ENGINEER";
+
 export interface DialogContext {
   candidateName: string;
+  role?: InterviewRoleType;
   skills: string[];
   projects: Array<{ title?: string; name?: string; description?: string; techStack?: string[] }>;
   experience: Array<{ company?: string; role?: string; description?: string }>;
@@ -293,14 +296,32 @@ export function generateContextualFallback(
     }
   }
 
-  // 8. Dynamic General System Engineering Questions (Each strictly unique with varied phrasing)
-  const GENERAL_QUESTIONS = [
-    `How did you structure logging, monitoring, and debugging to quickly identify errors in production?`,
-    `If you had to refactor this solution today with 10x more users, what architectural trade-offs would you make?`,
-    `How did you manage state consistency across distributed clients during sudden network disconnects?`,
-    `Could you walk me through your automated testing strategy — such as unit, integration, and load tests?`,
-    `How did you handle rate limiting and API security to prevent abuse from malicious clients?`
-  ];
+  // 8. Dynamic General System Engineering Questions tailored by role
+  const ROLE_QUESTIONS: Record<InterviewRoleType, string[]> = {
+    SDE: [
+      `How did you structure logging, monitoring, and debugging to quickly identify errors in production?`,
+      `If you had to refactor this solution today with 10x more users, what architectural trade-offs would you make?`,
+      `How did you manage state consistency across distributed clients during sudden network disconnects?`,
+      `Could you walk me through your automated testing strategy — such as unit, integration, and load tests?`,
+      `How did you handle rate limiting and API security to prevent abuse from malicious clients?`,
+    ],
+    ML: [
+      `How did you evaluate model performance offline versus in production, and guard against training-serving skew?`,
+      `How did you handle class imbalance, data leakage, or noisy labels in your training pipeline?`,
+      `When deploying models to production, how did you optimize inference latency and monitor model drift over time?`,
+      `Could you walk me through how you chose your baseline model and iterated on feature engineering?`,
+      `How did you version datasets, hyperparameters, and model artifacts for reproducible experiments?`,
+    ],
+    DATA_ENGINEER: [
+      `How did you design partitioning, clustering, and indexing strategies to keep analytical queries fast at scale?`,
+      `How did you handle late-arriving data, idempotency, and backfills in your ETL or streaming pipelines?`,
+      `What data quality checks, schema evolution safeguards, and alerting did you put in place before downstream consumption?`,
+      `How did you decide between batch processing and real-time streaming for this workload?`,
+      `If data volume grew by 10x, where would the pipeline bottleneck first and how would you re-architect it?`,
+    ],
+  };
+
+  const GENERAL_QUESTIONS = ROLE_QUESTIONS[context.role ?? "SDE"];
 
   for (const generalQ of GENERAL_QUESTIONS) {
     if (!priorQuestionsText.includes(generalQ.toLowerCase().substring(0, 30))) {

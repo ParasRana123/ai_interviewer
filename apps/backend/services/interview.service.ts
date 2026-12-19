@@ -5,7 +5,29 @@ import {
   generateContextualFallback,
   formatCandidateName,
   type DialogContext,
+  type InterviewRoleType,
 } from "./dialog.manager";
+
+const ROLE_PERSONAS: Record<
+  InterviewRoleType,
+  { title: string; focus: string; defaultDomain: string }
+> = {
+  SDE: {
+    title: "Senior Software Development Engineer (SDE) Technical Interviewer",
+    focus: "software architecture, data structures, backend/frontend APIs, concurrency, and production reliability",
+    defaultDomain: "Software Development",
+  },
+  ML: {
+    title: "Senior Machine Learning (ML) Engineer Technical Interviewer",
+    focus: "machine learning modeling, feature engineering, training/evaluation metrics, deep learning trade-offs, and MLOps/inference optimization",
+    defaultDomain: "Machine Learning",
+  },
+  DATA_ENGINEER: {
+    title: "Senior Data Engineer Technical Interviewer",
+    focus: "distributed data pipelines, ETL/ELT orchestration, Spark/Kafka/Airflow, dimensional modeling, SQL optimization, and data quality",
+    defaultDomain: "Data Engineering",
+  },
+};
 
 const GEMINI_MODELS = [
   "gemini-2.5-flash",
@@ -71,9 +93,12 @@ export async function startInterviewSession(interviewId: string) {
     throw new Error("Interview session not found");
   }
 
+  const interviewRole: InterviewRoleType =
+    interview.role === "ML" || interview.role === "DATA_ENGINEER" ? interview.role : "SDE";
+  const persona = ROLE_PERSONAS[interviewRole];
   const candidateFirstName = formatCandidateName(interview.name ?? undefined);
   const skillsArray = Array.isArray(interview.skills) ? (interview.skills as string[]) : [];
-  const topSkills = skillsArray.slice(0, 3).join(", ") || "Software Development";
+  const topSkills = skillsArray.slice(0, 3).join(", ") || persona.defaultDomain;
 
   // If session already has an opening assistant message, return it
   if (interview.conversations.length > 0) {
@@ -83,6 +108,7 @@ export async function startInterviewSession(interviewId: string) {
         success: true,
         message: firstAssistantMsg.message,
         candidateName: candidateFirstName,
+        role: interviewRole,
         skills: skillsArray,
         alreadyStarted: true,
       };
@@ -91,25 +117,26 @@ export async function startInterviewSession(interviewId: string) {
 
   const projectsSummary = Array.isArray(interview.projects)
     ? JSON.stringify(interview.projects, null, 2)
-    : "General software development projects";
+    : `General ${persona.defaultDomain} projects`;
 
   const prompt = `
-You are an expert Senior Technical Interviewer conducting a live interactive technical interview.
+You are an expert ${persona.title} conducting a live interactive technical interview.
+Focus Areas: ${persona.focus}.
 Candidate First Name: ${candidateFirstName}
 Candidate Key Skills: ${topSkills}
 Candidate Projects: ${projectsSummary}
 
 TASK:
 1. Warmly greet the candidate by their first name (${candidateFirstName}).
-2. Briefly introduce yourself as their AI Technical Interviewer for this session.
-3. Ask your first engaging question based directly on their background, key skills (${topSkills}), or one of their notable projects.
+2. Briefly introduce yourself as their AI ${interviewRole === "DATA_ENGINEER" ? "Data Engineering" : interviewRole} Technical Interviewer for this session.
+3. Ask your first engaging question tailored to the ${interviewRole} role and based directly on their background, key skills (${topSkills}), or one of their notable projects.
 4. Keep the entire response conversational, professional, concise (2-3 sentences max), and end with 1 clear question for them to answer out loud.
 5. Do NOT list out long skill lists or repetitive boilerplate.
 
 Respond in clean plain text with no markdown formatting.
 `;
 
-  let openingGreeting = `Hello ${candidateFirstName}, welcome to your technical interview! I have reviewed your background with ${topSkills}. To get started, could you briefly introduce yourself and tell me about a recent project you built?`;
+  let openingGreeting = `Hello ${candidateFirstName}, welcome to your ${interviewRole === "DATA_ENGINEER" ? "Data Engineer" : interviewRole} technical interview! I have reviewed your background with ${topSkills}. To get started, could you briefly introduce yourself and walk me through a recent project relevant to this role?`;
 
   const generatedText = await generateWithRetry(prompt, 1);
   if (generatedText) {
@@ -134,6 +161,7 @@ Respond in clean plain text with no markdown formatting.
     message: savedMessage.message,
     id: savedMessage.id,
     candidateName: candidateFirstName,
+    role: interviewRole,
     skills: skillsArray,
     alreadyStarted: false,
   };
@@ -191,6 +219,9 @@ export async function generateNextInterviewTurn(interviewId: string, userMessage
     },
   });
 
+  const interviewRole: InterviewRoleType =
+    interview.role === "ML" || interview.role === "DATA_ENGINEER" ? interview.role : "SDE";
+  const persona = ROLE_PERSONAS[interviewRole];
   const candidateFirstName = formatCandidateName(interview.name ?? undefined);
   const skillsList = Array.isArray(interview.skills) ? (interview.skills as string[]) : [];
   const projectsList = Array.isArray(interview.projects) ? (interview.projects as any[]) : [];
@@ -206,6 +237,7 @@ export async function generateNextInterviewTurn(interviewId: string, userMessage
 
   const dialogContext: DialogContext = {
     candidateName: candidateFirstName,
+    role: interviewRole,
     skills: skillsList,
     projects: projectsList,
     experience: experienceList,
@@ -239,10 +271,11 @@ export async function generateNextInterviewTurn(interviewId: string, userMessage
     .join("\n");
 
   const prompt = `
-You are an expert Senior Technical Interviewer conducting a live, interactive technical interview.
+You are an expert ${persona.title} conducting a live, interactive technical interview.
+Role Focus Areas: ${persona.focus}.
 
 Candidate First Name: ${candidateFirstName}
-Candidate Skills: ${skillsList.slice(0, 4).join(", ") || "Software Development"}
+Candidate Skills: ${skillsList.slice(0, 4).join(", ") || persona.defaultDomain}
 Candidate Latest Input Intent: ${intent}
 
 CONVERSATION TRANSCRIPT SO FAR:
