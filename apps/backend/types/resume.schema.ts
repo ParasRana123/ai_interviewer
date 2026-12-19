@@ -176,8 +176,23 @@ export const ProfilePayloadSchema = z.object({
   achievements: z.array(z.string()).default([]),
 });
 
+export const INTERVIEWER_STYLES = ["FRIENDLY", "REALISTIC", "TOUGH"] as const;
+export const InterviewerStyleSchema = z.enum(INTERVIEWER_STYLES);
+export type InterviewerStyle = z.infer<typeof InterviewerStyleSchema>;
+
+export const INTERVIEW_DURATIONS = [15, 30, 45] as const;
+
 export const CreateInterviewFromProfileSchema = z.object({
   role: ProfileRoleSchema.default("SDE"),
+  targetRole: z.string().trim().max(120).optional().default(""),
+  durationMinutes: z
+    .number()
+    .int()
+    .refine((v) => v === 15 || v === 30 || v === 45, {
+      message: "Duration must be 15, 30, or 45 minutes",
+    })
+    .default(30),
+  interviewerStyle: InterviewerStyleSchema.default("REALISTIC"),
   fullName: z.string().trim().min(1, "Full name is required"),
   email: z.string().optional().default(""),
   phone: z.string().optional().default(""),

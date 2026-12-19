@@ -9,10 +9,12 @@ export type CandidateIntent =
   | "WRAP_UP";
 
 export type InterviewRoleType = "SDE" | "ML" | "DATA_ENGINEER";
+export type InterviewStyleType = "FRIENDLY" | "REALISTIC" | "TOUGH";
 
 export interface DialogContext {
   candidateName: string;
   role?: InterviewRoleType;
+  interviewerStyle?: InterviewStyleType;
   skills: string[];
   projects: Array<{ title?: string; name?: string; description?: string; techStack?: string[] }>;
   experience: Array<{ company?: string; role?: string; description?: string }>;

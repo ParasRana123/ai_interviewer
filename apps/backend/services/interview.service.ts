@@ -6,7 +6,17 @@ import {
   formatCandidateName,
   type DialogContext,
   type InterviewRoleType,
+  type InterviewStyleType,
 } from "./dialog.manager";
+
+const STYLE_INSTRUCTIONS: Record<InterviewStyleType, string> = {
+  FRIENDLY:
+    "Adopt a warm, encouraging, supportive tone. Keep follow-ups constructive and gently guide the candidate when probing deeper.",
+  REALISTIC:
+    "Adopt a balanced, professional senior engineer tone—conversational yet probing real-world architecture, trade-offs, and edge cases.",
+  TOUGH:
+    "Adopt a rigorous, high-bar principal engineer tone. Challenge assumptions directly and press for quantitative scale metrics, failure modes, and deep technical precision.",
+};
 
 const ROLE_PERSONAS: Record<
   InterviewRoleType,
@@ -95,6 +105,12 @@ export async function startInterviewSession(interviewId: string) {
 
   const interviewRole: InterviewRoleType =
     interview.role === "ML" || interview.role === "DATA_ENGINEER" ? interview.role : "SDE";
+  const interviewerStyle: InterviewStyleType =
+    interview.interviewerStyle === "FRIENDLY" || interview.interviewerStyle === "TOUGH"
+      ? interview.interviewerStyle
+      : "REALISTIC";
+  const durationMinutes = interview.durationMinutes || 30;
+  const targetRoleLabel = interview.targetRole?.trim() || (interviewRole === "DATA_ENGINEER" ? "Data Engineer" : interviewRole);
   const persona = ROLE_PERSONAS[interviewRole];
   const candidateFirstName = formatCandidateName(interview.name ?? undefined);
   const skillsArray = Array.isArray(interview.skills) ? (interview.skills as string[]) : [];
@@ -109,6 +125,9 @@ export async function startInterviewSession(interviewId: string) {
         message: firstAssistantMsg.message,
         candidateName: candidateFirstName,
         role: interviewRole,
+        targetRole: targetRoleLabel,
+        durationMinutes,
+        interviewerStyle,
         skills: skillsArray,
         alreadyStarted: true,
       };
@@ -120,23 +139,24 @@ export async function startInterviewSession(interviewId: string) {
     : `General ${persona.defaultDomain} projects`;
 
   const prompt = `
-You are an expert ${persona.title} conducting a live interactive technical interview.
+You are an expert ${persona.title} conducting a live interactive ${durationMinutes}-minute technical interview for the role: ${targetRoleLabel}.
 Focus Areas: ${persona.focus}.
+Interviewer Style (${interviewerStyle}): ${STYLE_INSTRUCTIONS[interviewerStyle]}
 Candidate First Name: ${candidateFirstName}
 Candidate Key Skills: ${topSkills}
 Candidate Projects: ${projectsSummary}
 
 TASK:
 1. Warmly greet the candidate by their first name (${candidateFirstName}).
-2. Briefly introduce yourself as their AI ${interviewRole === "DATA_ENGINEER" ? "Data Engineering" : interviewRole} Technical Interviewer for this session.
-3. Ask your first engaging question tailored to the ${interviewRole} role and based directly on their background, key skills (${topSkills}), or one of their notable projects.
+2. Briefly introduce yourself as their AI Technical Interviewer for the ${targetRoleLabel} interview.
+3. Ask your first engaging question tailored to ${targetRoleLabel} and based directly on their background, key skills (${topSkills}), or one of their notable projects.
 4. Keep the entire response conversational, professional, concise (2-3 sentences max), and end with 1 clear question for them to answer out loud.
 5. Do NOT list out long skill lists or repetitive boilerplate.
 
 Respond in clean plain text with no markdown formatting.
 `;
 
-  let openingGreeting = `Hello ${candidateFirstName}, welcome to your ${interviewRole === "DATA_ENGINEER" ? "Data Engineer" : interviewRole} technical interview! I have reviewed your background with ${topSkills}. To get started, could you briefly introduce yourself and walk me through a recent project relevant to this role?`;
+  let openingGreeting = `Hello ${candidateFirstName}, welcome to your ${targetRoleLabel} technical interview! I have reviewed your background with ${topSkills}. To get started, could you briefly introduce yourself and walk me through a recent project relevant to this role?`;
 
   const generatedText = await generateWithRetry(prompt, 1);
   if (generatedText) {
@@ -162,6 +182,9 @@ Respond in clean plain text with no markdown formatting.
     id: savedMessage.id,
     candidateName: candidateFirstName,
     role: interviewRole,
+    targetRole: targetRoleLabel,
+    durationMinutes,
+    interviewerStyle,
     skills: skillsArray,
     alreadyStarted: false,
   };
@@ -221,6 +244,11 @@ export async function generateNextInterviewTurn(interviewId: string, userMessage
 
   const interviewRole: InterviewRoleType =
     interview.role === "ML" || interview.role === "DATA_ENGINEER" ? interview.role : "SDE";
+  const interviewerStyle: InterviewStyleType =
+    interview.interviewerStyle === "FRIENDLY" || interview.interviewerStyle === "TOUGH"
+      ? interview.interviewerStyle
+      : "REALISTIC";
+  const targetRoleLabel = interview.targetRole?.trim() || (interviewRole === "DATA_ENGINEER" ? "Data Engineer" : interviewRole);
   const persona = ROLE_PERSONAS[interviewRole];
   const candidateFirstName = formatCandidateName(interview.name ?? undefined);
   const skillsList = Array.isArray(interview.skills) ? (interview.skills as string[]) : [];
@@ -238,6 +266,7 @@ export async function generateNextInterviewTurn(interviewId: string, userMessage
   const dialogContext: DialogContext = {
     candidateName: candidateFirstName,
     role: interviewRole,
+    interviewerStyle,
     skills: skillsList,
     projects: projectsList,
     experience: experienceList,
@@ -271,8 +300,9 @@ export async function generateNextInterviewTurn(interviewId: string, userMessage
     .join("\n");
 
   const prompt = `
-You are an expert ${persona.title} conducting a live, interactive technical interview.
+You are an expert ${persona.title} conducting a live, interactive technical interview for: ${targetRoleLabel}.
 Role Focus Areas: ${persona.focus}.
+Interviewer Style (${interviewerStyle}): ${STYLE_INSTRUCTIONS[interviewerStyle]}
 
 Candidate First Name: ${candidateFirstName}
 Candidate Skills: ${skillsList.slice(0, 4).join(", ") || persona.defaultDomain}
@@ -282,7 +312,7 @@ CONVERSATION TRANSCRIPT SO FAR:
 ${dialogHistory}
 
 CRITICAL INTERVIEWER INSTRUCTIONS:
-1. Act naturally like a friendly, rigorous senior technical lead conducting a live technical assessment.
+1. Match your ${interviewerStyle} interviewer style consistently while conducting a live technical assessment.
 2. Directly reference a specific technical detail or decision from what the candidate just explained ("${cleanUserMessage}").
 3. NEVER repeat repetitive acknowledgement boilerplate (e.g. DO NOT start consecutive responses with "Got it", "Thanks for breaking that down", or "I see").
 4. DO NOT repeat the candidate's name on every single response.

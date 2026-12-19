@@ -293,6 +293,9 @@ router.post(
         data: {
           userId: req.auth?.userId ?? null,
           role: payload.role,
+          targetRole: payload.targetRole.trim() || null,
+          durationMinutes: payload.durationMinutes,
+          interviewerStyle: payload.interviewerStyle,
           name: payload.fullName.trim(),
           email: payload.email.trim() || null,
           phone: payload.phone.trim() || null,
@@ -311,6 +314,9 @@ router.post(
         success: true,
         interviewId: interview.id,
         role: interview.role,
+        targetRole: interview.targetRole,
+        durationMinutes: interview.durationMinutes,
+        interviewerStyle: interview.interviewerStyle,
       });
     } catch (error: any) {
       console.error("Create Interview From Profile Error:", error);
@@ -401,6 +407,9 @@ router.get("/interview/details/:interviewId", authenticateRequest, async (req, r
       interview: {
         id: interview.id,
         role: interview.role,
+        targetRole: interview.targetRole,
+        durationMinutes: interview.durationMinutes,
+        interviewerStyle: interview.interviewerStyle,
         name: interview.name,
         email: interview.email,
         education: interview.education,
