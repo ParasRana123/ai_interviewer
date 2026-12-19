@@ -1,6 +1,46 @@
 import { requestWithApiFallback } from "./api";
 import type { ProfileRole, UserProfile } from "@/types/profile";
 
+export type InterviewDuration = 15 | 30 | 45;
+export type InterviewerStyle = "FRIENDLY" | "REALISTIC" | "TOUGH";
+
+export interface InterviewLaunchSettings {
+  targetRole: string;
+  durationMinutes: InterviewDuration;
+  interviewerStyle: InterviewerStyle;
+}
+
+const DRAFT_STORAGE_PREFIX = "AI_INTERVIEWER_DRAFT_";
+
+export function saveInterviewDraftToSession(role: ProfileRole, profile: UserProfile): void {
+  if (typeof window === "undefined" || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.setItem(`${DRAFT_STORAGE_PREFIX}${role}`, JSON.stringify(profile));
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
+export function readInterviewDraftFromSession(role: ProfileRole): UserProfile | null {
+  if (typeof window === "undefined" || !window.sessionStorage) return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${DRAFT_STORAGE_PREFIX}${role}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as UserProfile;
+  } catch {
+    return null;
+  }
+}
+
+export function clearInterviewDraftFromSession(role: ProfileRole): void {
+  if (typeof window === "undefined" || !window.sessionStorage) return;
+  try {
+    window.sessionStorage.removeItem(`${DRAFT_STORAGE_PREFIX}${role}`);
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
 export async function parseResumeForInterviewPreview(
   file: File,
   role: ProfileRole
@@ -30,17 +70,30 @@ export async function parseResumeForInterviewPreview(
 }
 
 export async function createInterviewFromProfile(
-  profile: UserProfile
-): Promise<{ interviewId: string; role: ProfileRole }> {
+  profile: UserProfile,
+  settings?: Partial<InterviewLaunchSettings>
+): Promise<{
+  interviewId: string;
+  role: ProfileRole;
+  targetRole?: string;
+  durationMinutes?: InterviewDuration;
+  interviewerStyle?: InterviewerStyle;
+}> {
   const res = await requestWithApiFallback<{
     success: boolean;
     interviewId: string;
     role?: ProfileRole;
+    targetRole?: string;
+    durationMinutes?: InterviewDuration;
+    interviewerStyle?: InterviewerStyle;
   }>(
     "post",
     "/interview/create-from-profile",
     {
       role: profile.role,
+      targetRole: settings?.targetRole ?? "",
+      durationMinutes: settings?.durationMinutes ?? 30,
+      interviewerStyle: settings?.interviewerStyle ?? "REALISTIC",
       fullName: profile.fullName.trim() || "Candidate",
       email: profile.email,
       phone: profile.phone,
@@ -64,5 +117,8 @@ export async function createInterviewFromProfile(
   return {
     interviewId: res.interviewId,
     role: res.role ?? profile.role,
+    targetRole: res.targetRole,
+    durationMinutes: res.durationMinutes,
+    interviewerStyle: res.interviewerStyle,
   };
 }
