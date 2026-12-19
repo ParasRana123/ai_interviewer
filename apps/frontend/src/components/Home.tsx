@@ -50,7 +50,7 @@ const OPTIONS: HomeOption[] = [
     id: "interview",
     title: "AI Interview",
     description:
-      "Upload your resume and practice a live, conversational voice interview tailored to your skills.",
+      "Choose SDE, ML, or Data Engineer tracks and practice a live voice interview from your saved profile or resume.",
     icon: Mic,
     accent: "hover:border-blue-500/50 hover:shadow-blue-500/10",
     iconBg: "bg-blue-500/10 text-blue-500 border-blue-500/20",

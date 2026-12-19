@@ -29,6 +29,7 @@ export function Interview() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [candidateInfo, setCandidateInfo] = useState<{
     name: string;
+    role?: "SDE" | "ML" | "DATA_ENGINEER";
     skills: string[];
     education?: any;
     projects?: any;
@@ -242,6 +243,7 @@ export function Interview() {
             message?: string;
             id?: string;
             candidateName?: string;
+            role?: "SDE" | "ML" | "DATA_ENGINEER";
             skills?: string[];
           }>("post", `/interview/start/${interviewId}`, {}, { timeout: 45000 });
 
@@ -249,6 +251,7 @@ export function Interview() {
             const initialGreeting = startData.message || "";
             setCandidateInfo((prev) => ({
               name: startData.candidateName || prev?.name || "Candidate",
+              role: startData.role || prev?.role,
               skills: startData.skills || prev?.skills || [],
               ...prev,
             }));
@@ -376,7 +379,13 @@ export function Interview() {
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-base font-bold text-slate-100">Live AI Technical Interview</h1>
+                <h1 className="text-sm sm:text-base font-bold text-slate-100">
+                  {candidateInfo?.role === "ML"
+                    ? "Live ML Technical Interview"
+                    : candidateInfo?.role === "DATA_ENGINEER"
+                    ? "Live Data Engineer Interview"
+                    : "Live SDE Technical Interview"}
+                </h1>
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-950 text-blue-300 border border-blue-800">
                   Gemini 2.5 Flash
                 </span>
