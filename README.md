@@ -67,7 +67,7 @@ For full module details, database ER diagrams, and voice sequence diagrams, see 
 2. **Build Profile (`/profile`)**: Fill in Personal & Contact Information and optionally upload role-specific PDF resumes under **SDE Resume**, **ML Resume**, or **Data Engineer Resume** to auto-populate Education, Work Experience, Projects, Skills, and Achievements.
 3. **Start Interview (`/ai-interview` → `/ai-interview/:role` → `/ai-interview/:role/check`)**: Choose **SDE Interview**, **ML Interview**, or **Data Engineer Interview**. Review/edit your pre-filled profile (or upload a PDF resume), then complete the quick Microphone/Speaker audio check and select your target role, length (`15` / `30` / `45` min), and interviewer style (`Friendly` / `Realistic` / `Tough`) before joining.
 4. **Live Interview (`/interview/:interviewId`)**: The AI interviewer delivers a personalized greeting over TTS; the candidate speaks via microphone (or types in the fallback chat drawer) across multi-turn follow-up questions.
-5. **Evaluation Report (`/result/:interviewId`)**: End the call to compute and inspect the score, strengths, improvement areas, and exportable `.md` / `.json` transcript.
+5. **Evaluation Report & History (`/result/:interviewId`, `/ai-interview/history`)**: End the call to compute and inspect the score, strengths, improvement areas, and exportable `.md` / `.json` transcript, or browse all past interviews (with role, date & time, scores, feedback, and transcripts) from **Interview History**.
 
 ---
 
@@ -221,7 +221,8 @@ All routes are mounted under `/api/v1`, `/api`, and `/` for proxy compatibility:
 | `POST` | `/api/v1/interview/start/:interviewId` | Generate opening AI greeting and transition session to `INPROGRESS` |
 | `POST` | `/api/v1/interview/respond/:interviewId` | Submit candidate answer (`{ message }`) and receive next interview turn |
 | `GET` | `/api/v1/interview/details/:interviewId` | Fetch interview metadata and conversation history |
-| `GET` | `/api/v1/result/:interviewId` | Compute/return evaluation score, feedback, strengths, improvements, and transcript |
+| `GET` | `/api/v1/interview/history/:userId` | List all past interviews for a user (role, date/time, score, feedback summary, message count) |
+| `GET` | `/api/v1/result/:interviewId` | Compute/return evaluation score, feedback, strengths, improvements, role metadata, and transcript |
 | `GET` | `/api/v1/profile/:userId` | Fetch all saved role profiles (`SDE`, `ML`, `DATA_ENGINEER`) for a user |
 | `PUT` | `/api/v1/profile` | Create or update a role-specific candidate profile |
 | `DELETE` | `/api/v1/profile/:userId/:role` | Delete an optional role profile |
