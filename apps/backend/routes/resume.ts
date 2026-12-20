@@ -10,17 +10,23 @@ import { prisma } from "../prisma/db";
 import { calculateResult } from "../result";
 import { startInterviewSession, generateNextInterviewTurn } from "../services/interview.service";
 import { extractProfileFromResumeBuffer } from "../services/profile.service";
+import { getInterviewHistoryByUserId } from "../services/history.service";
 import {
   CreateInterviewFromProfileSchema,
   ProfileRoleSchema,
 } from "../types/resume.schema";
 import { uploadSingleResumePdf } from "../middleware/upload";
 import { createRateLimiter } from "../middleware/rateLimit";
-import { authenticateRequest } from "../middleware/auth";
+import {
+  authenticateRequest,
+  isAuthEnforcementEnabled,
+  isAuthorizedForUser,
+} from "../middleware/auth";
 
 const router = express.Router();
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const USER_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 const MAX_CANDIDATE_MESSAGE_LENGTH = 8000;
 
 const InterviewMessageSchema = z.object({
@@ -40,6 +46,10 @@ const aiEndpointLimiter = createRateLimiter({
 
 function isValidInterviewId(id: unknown): id is string {
   return typeof id === "string" && UUID_REGEX.test(id);
+}
+
+function isValidUserId(id: unknown): id is string {
+  return typeof id === "string" && USER_ID_PATTERN.test(id);
 }
 
 function sendRouteError(res: express.Response, err: any, fallbackMessage: string) {
@@ -144,9 +154,17 @@ router.post("/upload-resume", authenticateRequest, aiEndpointLimiter, uploadSing
     const parsedRole = ProfileRoleSchema.safeParse(rawRole);
     const interviewRole = parsedRole.success ? parsedRole.data : "SDE";
 
-    const interview = await prisma.interview.create({
-      data: {
-        userId: req.auth?.userId ?? null,
+      const rawBodyUserId =
+        typeof req.body?.userId === "string" ? req.body.userId.trim() : undefined;
+      const effectiveUserId =
+        req.auth?.userId ??
+        (rawBodyUserId && isValidUserId(rawBodyUserId) && !isAuthEnforcementEnabled()
+          ? rawBodyUserId
+          : null);
+
+      const interview = await prisma.interview.create({
+        data: {
+          userId: effectiveUserId,
         role: interviewRole,
         name: enrichedResume.name || "Candidate",
         email: enrichedResume.email || null,
@@ -289,9 +307,14 @@ router.post(
         await Promise.allSettled(enrichmentTasks);
       }
 
+      const fallbackUserId =
+        payload.userId && isValidUserId(payload.userId) && !isAuthEnforcementEnabled()
+          ? payload.userId
+          : null;
+
       const interview = await prisma.interview.create({
         data: {
-          userId: req.auth?.userId ?? null,
+          userId: req.auth?.userId ?? fallbackUserId,
           role: payload.role,
           targetRole: payload.targetRole.trim() || null,
           durationMinutes: payload.durationMinutes,
@@ -461,6 +484,31 @@ router.post("/session1/:interviewId", authenticateRequest, aiEndpointLimiter, as
   }
 });
 
+router.get("/interview/history/:userId", authenticateRequest, async (req, res) => {
+  try {
+    const userId = typeof req.params.userId === "string" ? req.params.userId.trim() : undefined;
+    if (!isValidUserId(userId)) {
+      return res.status(400).json({ success: false, error: "Invalid or missing userId parameter" });
+    }
+
+    if (!isAuthorizedForUser(req, userId)) {
+      return res.status(403).json({
+        success: false,
+        error: "Forbidden: you can only access your own interview history",
+      });
+    }
+
+    const interviews = await getInterviewHistoryByUserId(userId);
+    return res.status(200).json({
+      success: true,
+      interviews,
+    });
+  } catch (error: any) {
+    console.error("Error fetching interview history:", error);
+    return sendRouteError(res, error, "Failed to fetch interview history");
+  }
+});
+
 router.get("/result/:interviewId", authenticateRequest, aiEndpointLimiter, async (req, res) => {
   try {
     const { interviewId } = req.params;
@@ -549,6 +597,12 @@ router.get("/result/:interviewId", authenticateRequest, aiEndpointLimiter, async
       strengths,
       improvements,
       status: "DONE",
+      role: interview.role,
+      targetRole: interview.targetRole,
+      interviewerStyle: interview.interviewerStyle,
+      durationMinutes: interview.durationMinutes,
+      createdAt: interview.createdAt,
+      candidateName: interview.name,
       transcript: interview.conversations.map((c) => ({
         type: c.type,
         content: c.message,

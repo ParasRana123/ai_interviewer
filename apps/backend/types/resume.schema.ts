@@ -183,6 +183,7 @@ export type InterviewerStyle = z.infer<typeof InterviewerStyleSchema>;
 export const INTERVIEW_DURATIONS = [15, 30, 45] as const;
 
 export const CreateInterviewFromProfileSchema = z.object({
+  userId: z.string().trim().max(128).optional(),
   role: ProfileRoleSchema.default("SDE"),
   targetRole: z.string().trim().max(120).optional().default(""),
   durationMinutes: z
