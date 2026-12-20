@@ -37,6 +37,8 @@ model Interview {
   conversations    Message[]
   score            Int              @default(0)
   feedback         String?
+
+  @@index([userId, createdAt])
 }
 
 enum InterviewerStyle {
