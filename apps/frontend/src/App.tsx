@@ -9,6 +9,7 @@ import { Landing } from "./components/Landing";
 import { InterviewRoleSelect } from "./components/InterviewRoleSelect";
 import { RoleInterviewSetup } from "./components/RoleInterviewSetup";
 import { InterviewPreCheck } from "./components/InterviewPreCheck";
+import { InterviewHistory } from "./components/InterviewHistory";
 import { Profile } from "./components/Profile";
 import { Result } from "./components/Result";
 import { Interview } from "./components/Interview";
@@ -57,6 +58,14 @@ export function App() {
                 }
               />
               <Route
+                path="/ai-interview/history"
+                element={
+                  <ProtectedRoute>
+                    <InterviewHistory />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/ai-interview/:role"
                 element={
                   <ProtectedRoute>
@@ -91,6 +100,14 @@ export function App() {
             />
             <Route
               path="/result/:interviewId"
+              element={
+                <ProtectedRoute>
+                  <Result />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/ai-interview/history/:interviewId"
               element={
                 <ProtectedRoute>
                   <Result />

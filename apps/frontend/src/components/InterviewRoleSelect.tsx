@@ -9,6 +9,7 @@ import {
   Code2,
   Database,
   FileUp,
+  History,
   Server,
   Settings,
   Sparkles,
@@ -130,9 +131,18 @@ export function InterviewRoleSelect() {
           <span>Back to Home</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={() => setIsSettingsOpen(true)}
+        <div className="flex items-center gap-2">
+          <Link
+            to="/ai-interview/history"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border bg-card/80 hover:bg-card border-border text-muted-foreground hover:text-foreground shadow-sm transition-all"
+          >
+            <History className="w-3.5 h-3.5 text-primary" />
+            <span>Interview History</span>
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setIsSettingsOpen(true)}
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border shadow-sm transition-all ${
             backendStatus === "not-found"
               ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20"
@@ -150,8 +160,9 @@ export function InterviewRoleSelect() {
           <span className="hidden sm:inline">
             {backendStatus === "not-found" ? "Configure Render URL" : "Backend API"}
           </span>
-          <Settings className="w-3 h-3 ml-0.5 opacity-70" />
-        </button>
+            <Settings className="w-3 h-3 ml-0.5 opacity-70" />
+          </button>
+        </div>
       </div>
 
       <BackendSettingsModal
@@ -245,6 +256,31 @@ export function InterviewRoleSelect() {
             );
           })}
         </div>
+
+        {/* Interview History Card */}
+        <button
+          type="button"
+          onClick={() => navigate("/ai-interview/history")}
+          className="group w-full text-left bg-card border rounded-2xl p-5 shadow-sm transition-all duration-200 hover:border-primary/40 hover:shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl border bg-primary/10 text-primary border-primary/20 flex items-center justify-center shrink-0">
+              <History className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                Past Interview History
+              </h2>
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                Review all interviews you have taken with role, date &amp; time, scores, AI feedback, and full transcripts.
+              </p>
+            </div>
+          </div>
+          <div className="inline-flex items-center gap-1.5 text-sm font-medium text-primary shrink-0">
+            <span>View history</span>
+            <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+          </div>
+        </button>
 
         <p className="text-center text-xs text-muted-foreground">
           Want to pre-load or update your saved resumes?{" "}
