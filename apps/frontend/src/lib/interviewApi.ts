@@ -10,6 +10,37 @@ export interface InterviewLaunchSettings {
   interviewerStyle: InterviewerStyle;
 }
 
+export interface InterviewHistoryItem {
+  id: string;
+  role: ProfileRole;
+  targetRole: string;
+  durationMinutes: number;
+  interviewerStyle: InterviewerStyle;
+  candidateName: string;
+  status: "PRE" | "INPROGRESS" | "DONE";
+  score: number;
+  feedbackSummary: string;
+  messageCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function fetchInterviewHistory(userId: string): Promise<InterviewHistoryItem[]> {
+  if (!userId.trim()) return [];
+  const res = await requestWithApiFallback<{
+    success: boolean;
+    interviews: InterviewHistoryItem[];
+  }>("get", `/interview/history/${encodeURIComponent(userId.trim())}`, undefined, {
+    timeout: 20000,
+  });
+
+  if (!res?.success || !Array.isArray(res.interviews)) {
+    throw new Error("Unexpected response while loading interview history.");
+  }
+
+  return res.interviews;
+}
+
 const DRAFT_STORAGE_PREFIX = "AI_INTERVIEWER_DRAFT_";
 
 export function saveInterviewDraftToSession(role: ProfileRole, profile: UserProfile): void {
@@ -90,6 +121,7 @@ export async function createInterviewFromProfile(
     "post",
     "/interview/create-from-profile",
     {
+      userId: profile.userId?.trim() || undefined,
       role: profile.role,
       targetRole: settings?.targetRole ?? "",
       durationMinutes: settings?.durationMinutes ?? 30,
