@@ -10,6 +10,8 @@ import {
   Copy,
   Download,
   FileText,
+  History,
+  Calendar,
 } from "lucide-react";
 
 interface TranscriptItem {
@@ -25,6 +27,12 @@ interface ResultData {
   strengths?: string[];
   improvements?: string[];
   status: "DONE" | "INPROGRESS" | "PRE";
+  role?: "SDE" | "ML" | "DATA_ENGINEER";
+  targetRole?: string | null;
+  interviewerStyle?: "FRIENDLY" | "REALISTIC" | "TOUGH";
+  durationMinutes?: number;
+  createdAt?: string | Date;
+  candidateName?: string | null;
 }
 
 export function Result() {
@@ -103,6 +111,12 @@ export function Result() {
           improvements,
           transcript: data.transcript || [],
           status: data.status || "DONE",
+          role: data.role,
+          targetRole: data.targetRole,
+          interviewerStyle: data.interviewerStyle,
+          durationMinutes: data.durationMinutes,
+          createdAt: data.createdAt,
+          candidateName: data.candidateName,
         });
 
         if (data.status === "DONE" || (data.score > 0 && feedbackText)) {
@@ -185,9 +199,29 @@ export function Result() {
     }
   };
 
+  const formatRoleDisplay = (role?: "SDE" | "ML" | "DATA_ENGINEER") => {
+    if (role === "ML") return "ML Engineer";
+    if (role === "DATA_ENGINEER") return "Data Engineer";
+    return "SDE";
+  };
+
+  const displayRoleTitle = result.targetRole?.trim() || formatRoleDisplay(result.role);
+  const formattedDate = result.createdAt
+    ? new Intl.DateTimeFormat(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(result.createdAt))
+    : null;
+
   const handleExportJSON = () => {
     const exportData = {
       interviewId,
+      role: result.role,
+      targetRole: displayRoleTitle,
+      createdAt: result.createdAt,
       overallScore: result.score,
       verdict: getScoreLabel(result.score),
       feedback: result.feedback,
@@ -208,6 +242,10 @@ export function Result() {
   const handleExportMarkdown = () => {
     let md = `# Technical Interview Evaluation Report\n\n`;
     md += `- **Interview ID:** \`${interviewId}\`\n`;
+    md += `- **Role:** ${displayRoleTitle} (${formatRoleDisplay(result.role)})\n`;
+    if (formattedDate) {
+      md += `- **Date:** ${formattedDate}\n`;
+    }
     md += `- **Overall Score:** ${result.score} / 10 (${getScoreLabel(result.score)})\n`;
     md += `- **Status:** ${result.status}\n\n`;
     md += `## 📋 Evaluator Summary\n\n${result.feedback}\n\n`;
@@ -250,13 +288,41 @@ export function Result() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-slate-800 pb-4 gap-4">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
               <h1 className="text-2xl font-bold text-slate-100">Interview Evaluation & Report</h1>
+              {result.role && (
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-950 text-blue-300 border border-blue-800">
+                  {formatRoleDisplay(result.role)}
+                </span>
+              )}
             </div>
-            <p className="text-xs text-slate-400 mt-1">Session ID: <span className="font-mono text-slate-300">{interviewId}</span></p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 mt-1.5">
+              <span className="text-slate-200 font-medium">{displayRoleTitle}</span>
+              {formattedDate && (
+                <span className="inline-flex items-center gap-1">
+                  <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{formattedDate}</span>
+                </span>
+              )}
+              {result.durationMinutes && (
+                <span>
+                  {result.durationMinutes} min
+                  {result.interviewerStyle
+                    ? ` • ${result.interviewerStyle.toLowerCase()} style`
+                    : ""}
+                </span>
+              )}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link
+              to="/ai-interview/history"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg transition-colors"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>Interview History</span>
+            </Link>
             <Link
               to="/ai-interview"
               className="px-4 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors shadow-lg shadow-blue-500/20"
