@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BrainCircuit,
+  Check,
   ClipboardCopy,
   Code2,
   Database,
@@ -20,9 +21,11 @@ import {
   RotateCcw,
   Skull,
   Terminal,
+  UploadCloud,
   UserCheck,
 } from "lucide-react";
 import { Button } from "./ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { extractApiErrorMessage } from "@/lib/api";
 import { fetchAllProfiles } from "@/lib/profileApi";
 import {
@@ -42,11 +45,11 @@ import { ROAST_PERSONAS, type ResumeRoast, type RoastPersona } from "@/types/roa
 type InputMode = "upload" | "profile" | "text";
 
 const ROAST_LOADING_LINES = [
-  "Scanning for 'passionate fast learner' clichés...",
-  "Fact-checking that suspicious 'improved latency by 400%' bullet...",
-  "Counting how many Todo & Weather apps are disguised as microservices...",
-  "Consulting a sleep-deprived Staff Engineer for maximum emotional damage...",
-  "Calculating how fast HR slams the Reject button...",
+  "Scanning for inflated metrics and empty buzzwords...",
+  "Cross-examining your project titles against reality...",
+  "Counting how many generic claims are carrying the page...",
+  "Drafting an unfiltered hiring-committee postmortem...",
+  "Estimating recruiter skim time before rejection...",
 ];
 
 const ROLE_ICONS: Record<ProfileRole, typeof Code2> = {
@@ -55,14 +58,17 @@ const ROLE_ICONS: Record<ProfileRole, typeof Code2> = {
   DATA_ENGINEER: Database,
 };
 
+const textareaClasses =
+  "border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground ring-ring/10 dark:ring-ring/20 outline-ring/50 flex min-h-[220px] w-full rounded-lg border bg-background px-3.5 py-3 text-sm shadow-xs transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-1 disabled:cursor-not-allowed disabled:opacity-50";
+
 function getSurvivalBarColor(score: number): string {
   if (score <= 25) return "bg-rose-500";
   if (score <= 55) return "bg-orange-500";
-  return "bg-amber-500";
+  return "bg-emerald-500";
 }
 
 function getCringeBarColor(cringe: number): string {
-  if (cringe >= 75) return "bg-rose-600";
+  if (cringe >= 75) return "bg-rose-500";
   if (cringe >= 50) return "bg-orange-500";
   return "bg-amber-500";
 }
@@ -86,6 +92,7 @@ export function RoastResume() {
   const [roasting, setRoasting] = useState(false);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [roast, setRoast] = useState<ResumeRoast | null>(null);
+  const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -120,8 +127,7 @@ export function RoastResume() {
   }, [roasting]);
 
   const configuredRoleCount = useMemo(
-    () =>
-      PROFILE_ROLE_OPTIONS.filter((opt) => isRoleProfileConfigured(profiles[opt.id])).length,
+    () => PROFILE_ROLE_OPTIONS.filter((opt) => isRoleProfileConfigured(profiles[opt.id])).length,
     [profiles]
   );
 
@@ -212,7 +218,9 @@ export function RoastResume() {
     if (!roast) return;
     try {
       await navigator.clipboard.writeText(formatRoastAsMarkdown(roast));
-      toast.success("Roast copied to clipboard. Share the pain responsibly.");
+      setCopied(true);
+      toast.success("Roast copied to clipboard.");
+      window.setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Could not copy to clipboard.");
     }
@@ -235,12 +243,15 @@ export function RoastResume() {
   function resetRoast() {
     setRoast(null);
     setErrorMsg(null);
+    setCopied(false);
   }
+
+  const activePersonaMeta = ROAST_PERSONAS.find((p) => p.id === (roast?.persona ?? persona));
 
   return (
     <div className="min-h-[calc(100vh-4rem)] w-full px-4 sm:px-6 py-8 sm:py-10">
-      <div className="mx-auto max-w-5xl space-y-8">
-        {/* Top bar */}
+      <div className="mx-auto max-w-5xl space-y-6 pb-12">
+        {/* Top Navigation Row */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/"
@@ -250,488 +261,554 @@ export function RoastResume() {
             <span>Back to Home</span>
           </Link>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/25">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
             <Flame className="w-3.5 h-3.5" />
-            <span>Zero-Mercy Resume Roast</span>
+            <span>Unfiltered Resume Roast</span>
           </span>
         </div>
 
-        {/* Hero Heading */}
-        <div className="space-y-3">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground flex items-center gap-3">
-            <span className="w-11 h-11 rounded-xl bg-orange-500/10 border border-orange-500/25 text-orange-500 flex items-center justify-center shrink-0">
-              <Flame className="w-6 h-6" />
-            </span>
-            <span>Roast My Resume</span>
-          </h1>
-          <p className="text-sm sm:text-base text-muted-foreground max-w-3xl">
-            No polite career coaching, no "try quantifying your impact," and zero sugarcoating. Drop
-            your resume below to watch AI tear apart every weak bullet, inflated percentage,
-            tutorial-clone project, and shameless buzzword.
-          </p>
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 border-b pb-6">
+          <div className="w-12 h-12 rounded-xl border bg-orange-500/10 text-orange-500 border-orange-500/20 flex items-center justify-center shrink-0">
+            <Flame className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              Roast My Resume
+            </h1>
+            <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
+              Skip the polite HR advice. Submit your resume for a sharp, unforgiving breakdown of
+              every weak bullet, hollow buzzword, and questionable project claim.
+            </p>
+          </div>
         </div>
 
-        {/* Roast Stage (when output is ready) */}
         {roast ? (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            {/* Action Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-card border rounded-2xl p-4 shadow-sm">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="px-2.5 py-1 rounded-full bg-muted border font-medium text-foreground">
+          /* Roast Output Stage */
+          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+            {/* Utility Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="px-2.5 py-1 rounded-md bg-muted font-medium text-foreground">
                   {roast.sourceLabel}
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-orange-500/10 border border-orange-500/25 text-orange-600 dark:text-orange-400 font-medium">
-                  {ROAST_PERSONAS.find((p) => p.id === roast.persona)?.label ?? roast.persona}
+                <span className="px-2.5 py-1 rounded-md bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 font-medium">
+                  {activePersonaMeta?.label ?? roast.persona}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" onClick={handleCopyRoast} className="gap-1.5">
-                  <ClipboardCopy className="w-3.5 h-3.5" />
-                  <span>Copy Roast</span>
+                <Button variant="outline" size="sm" onClick={handleCopyRoast}>
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <ClipboardCopy className="w-3.5 h-3.5" />}
+                  <span>{copied ? "Copied" : "Copy"}</span>
                 </Button>
-                <Button variant="outline" size="sm" onClick={handleDownloadRoast} className="gap-1.5">
+                <Button variant="outline" size="sm" onClick={handleDownloadRoast}>
                   <Download className="w-3.5 h-3.5" />
                   <span>Export .md</span>
                 </Button>
-                <Button size="sm" onClick={resetRoast} className="gap-1.5 bg-orange-600 hover:bg-orange-700 text-white">
+                <Button size="sm" onClick={resetRoast}>
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Roast Another</span>
                 </Button>
               </div>
             </div>
 
-            {/* Hero Burn Card */}
-            <div className="relative overflow-hidden bg-card border border-orange-500/30 rounded-2xl p-6 sm:p-8 shadow-lg space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wide bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">
-                  <Skull className="w-3.5 h-3.5" />
-                  <span>{roast.verdictBadge}</span>
-                </span>
-              </div>
-
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground leading-snug">
-                {roast.headline}
-              </h2>
-
-              {/* Meters */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="rounded-xl border bg-muted/40 p-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-medium">
-                    <span className="text-muted-foreground uppercase tracking-wider">
-                      ATS Survival Odds
-                    </span>
-                    <span className="font-bold text-foreground">{roast.survivalScore}%</span>
-                  </div>
-                  <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${getSurvivalBarColor(roast.survivalScore)}`}
-                      style={{ width: `${roast.survivalScore}%` }}
-                    />
-                  </div>
+            {/* Primary Verdict & Opening Burn Card */}
+            <Card className="overflow-hidden">
+              <CardHeader className="space-y-4 pb-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                    <Skull className="w-3.5 h-3.5" />
+                    <span>{roast.verdictBadge}</span>
+                  </span>
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Roast Verdict
+                  </span>
                 </div>
 
-                <div className="rounded-xl border bg-muted/40 p-4 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-medium">
-                    <span className="text-muted-foreground uppercase tracking-wider">
-                      Cringe &amp; Buzzword Index
-                    </span>
-                    <span className="font-bold text-foreground">{roast.cringeMeter}%</span>
+                <CardTitle className="text-xl sm:text-2xl leading-snug">
+                  {roast.headline}
+                </CardTitle>
+
+                {/* Metrics Strip */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                  <div className="rounded-lg border bg-muted/30 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-muted-foreground">ATS Survival Odds</span>
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {roast.survivalScore}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${getSurvivalBarColor(roast.survivalScore)}`}
+                        style={{ width: `${roast.survivalScore}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${getCringeBarColor(roast.cringeMeter)}`}
-                      style={{ width: `${roast.cringeMeter}%` }}
-                    />
+
+                  <div className="rounded-lg border bg-muted/30 p-3.5 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-muted-foreground">
+                        Fluff &amp; Buzzword Index
+                      </span>
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {roast.cringeMeter}%
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${getCringeBarColor(roast.cringeMeter)}`}
+                        style={{ width: `${roast.cringeMeter}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
+              </CardHeader>
 
-              {/* Opening Monologue */}
-              <div className="border-t pt-5 space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                  The Opening Burn
-                </h3>
-                <div className="space-y-3 text-sm sm:text-base text-foreground/90 leading-relaxed whitespace-pre-line">
+              <CardContent className="border-t pt-5 space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Opening Burn
+                </p>
+                <div className="space-y-3 text-sm sm:text-[15px] text-foreground/90 leading-relaxed whitespace-pre-line">
                   {roast.openingMonologue}
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
             {/* Line-by-Line Crime Scene */}
-            <div className="bg-card border rounded-2xl p-6 shadow-sm space-y-4">
-              <div className="flex items-center gap-2">
-                <Terminal className="w-5 h-5 text-rose-500" />
-                <h3 className="text-lg font-semibold text-foreground">
-                  Line-by-Line Crime Scene
-                </h3>
-              </div>
-              <div className="space-y-4">
+            <Card>
+              <CardHeader className="pb-4">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center shrink-0">
+                    <Terminal className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-base">Line-by-Line Crime Scene</CardTitle>
+                    <CardDescription>
+                      Exact lines, boasts, and phrasing pulled straight from the evidence
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="divide-y divide-border pt-0">
                 {roast.lineByLineCrimeScene.map((item, idx) => (
                   <div
                     key={`${item.crime}-${idx}`}
-                    className="rounded-xl border bg-muted/30 p-4 space-y-2.5"
+                    className="py-4 first:pt-2 last:pb-0 space-y-2.5"
                   >
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                      Crime: {item.crime}
-                    </span>
-                    <blockquote className="text-xs sm:text-sm font-mono bg-background border rounded-lg px-3 py-2 text-muted-foreground">
-                      "{item.quote}"
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-mono text-muted-foreground">
+                        #{String(idx + 1).padStart(2, "0")}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                        {item.crime}
+                      </span>
+                    </div>
+                    <blockquote className="border-l-2 border-orange-500/50 pl-3.5 py-0.5 font-mono text-xs sm:text-sm text-muted-foreground">
+                      &ldquo;{item.quote}&rdquo;
                     </blockquote>
                     <p className="text-sm text-foreground leading-relaxed">{item.burn}</p>
                   </div>
                 ))}
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
-            {/* Buzzword Graveyard & Red Flags */}
+            {/* Buzzword Translator + Red Flags */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-card border rounded-2xl p-6 shadow-sm space-y-4">
-                <div className="flex items-center gap-2">
-                  <MessageSquareWarning className="w-5 h-5 text-orange-500" />
-                  <h3 className="text-lg font-semibold text-foreground">
-                    Buzzword-to-English Translator
-                  </h3>
-                </div>
-                <div className="space-y-3">
+              <Card>
+                <CardHeader className="pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-500 border border-orange-500/20 flex items-center justify-center shrink-0">
+                      <MessageSquareWarning className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base">Buzzword-to-English</CardTitle>
+                      <CardDescription>What you wrote vs. what reviewers read</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="divide-y divide-border pt-0">
                   {roast.buzzwordGraveyard.map((item, idx) => (
                     <div
                       key={`${item.phrase}-${idx}`}
-                      className="rounded-xl border bg-muted/30 p-3.5 space-y-1"
+                      className="py-3 first:pt-1 last:pb-0 space-y-1"
                     >
-                      <div className="text-xs font-semibold uppercase tracking-wide text-orange-600 dark:text-orange-400">
-                        "{item.phrase}"
+                      <div className="text-xs font-semibold text-foreground">
+                        &ldquo;{item.phrase}&rdquo;
                       </div>
-                      <p className="text-sm text-foreground/90">{item.translation}</p>
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        {item.translation}
+                      </p>
                     </div>
                   ))}
-                </div>
-              </div>
+                </CardContent>
+              </Card>
 
-              <div className="bg-card border rounded-2xl p-6 shadow-sm space-y-4">
-                <div className="flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-rose-500" />
-                  <h3 className="text-lg font-semibold text-foreground">
-                    Instant Interviewer Red Flags
-                  </h3>
-                </div>
-                <ul className="space-y-3">
-                  {roast.redFlags.map((flag, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2.5 text-sm text-foreground/90 bg-rose-500/5 border border-rose-500/15 rounded-xl p-3.5"
-                    >
-                      <span className="text-rose-500 font-bold shrink-0">#{idx + 1}</span>
-                      <span>{flag}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <Card>
+                <CardHeader className="pb-4">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-base">Interviewer Red Flags</CardTitle>
+                      <CardDescription>Triggers likely to derail screening calls</CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <ul className="divide-y divide-border">
+                    {roast.redFlags.map((flag, idx) => (
+                      <li
+                        key={idx}
+                        className="py-3 first:pt-1 last:pb-0 flex items-start gap-3 text-sm text-foreground/90 leading-relaxed"
+                      >
+                        <span className="mt-0.5 w-5 h-5 rounded-md bg-muted text-muted-foreground font-mono text-[11px] font-semibold flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <span>{flag}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
             </div>
 
             {/* Section-by-Section Demolition */}
-            <div className="bg-card border rounded-2xl p-6 shadow-sm space-y-4">
-              <h3 className="text-lg font-semibold text-foreground">
-                Section-by-Section Demolition
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {roast.sectionRoasts.map((sec, idx) => (
-                  <div
-                    key={`${sec.section}-${idx}`}
-                    className="rounded-xl border bg-muted/25 p-4 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-sm text-foreground">{sec.section}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
-                        {sec.verdict}
-                      </span>
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle className="text-base">Section-by-Section Breakdown</CardTitle>
+                <CardDescription>
+                  Focused critiques across individual areas of your resume
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {roast.sectionRoasts.map((sec, idx) => (
+                    <div
+                      key={`${sec.section}-${idx}`}
+                      className="rounded-xl border bg-muted/20 p-4 space-y-2 transition-colors hover:bg-muted/35"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-sm text-foreground">
+                          {sec.section}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground border">
+                          {sec.verdict}
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground leading-relaxed">{sec.roast}</p>
                     </div>
-                    <p className="text-sm text-muted-foreground leading-relaxed">{sec.roast}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
 
-            {/* Final Mic Drop */}
-            <div className="bg-gradient-to-r from-orange-500/10 via-rose-500/10 to-card border border-orange-500/30 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            {/* Closing Parting Shot & Next Step Card */}
+            <div className="bg-card border rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
               <div className="space-y-1.5">
-                <span className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                  Final Parting Shot
-                </span>
-                <p className="text-base sm:text-lg font-semibold text-foreground">
-                  "{roast.finalPartingShot}"
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Parting Shot
+                </p>
+                <p className="text-sm sm:text-base font-medium text-foreground leading-relaxed">
+                  &ldquo;{roast.finalPartingShot}&rdquo;
                 </p>
               </div>
               <Button
                 variant="outline"
                 onClick={() => navigate("/ai-interview")}
-                className="shrink-0 gap-2 border-orange-500/30 hover:bg-orange-500/10"
+                className="shrink-0 group"
               >
-                <Mic className="w-4 h-4 text-orange-500" />
-                <span>Dare to try an AI Interview</span>
-                <ArrowRight className="w-4 h-4" />
+                <Mic className="w-4 h-4 text-primary" />
+                <span>Try Live AI Interview</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </Button>
             </div>
           </div>
         ) : (
-          /* Input & Configuration Stage */
-          <div className="space-y-6">
-            {/* Step 1: Roast Persona */}
-            <div className="bg-card border rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  1. Pick Your Executioner
-                </h2>
-                <span className="text-xs text-muted-foreground">
-                  All modes are unfiltered and brutal
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {ROAST_PERSONAS.map((item) => {
-                  const active = persona === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setPersona(item.id)}
-                      className={`text-left rounded-xl border p-4 transition-all ${
-                        active
-                          ? "border-orange-500 bg-orange-500/10 shadow-sm"
-                          : "bg-background hover:border-orange-500/40"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="font-semibold text-sm text-foreground">{item.label}</span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium uppercase ${
-                            active
-                              ? "bg-orange-500 text-white"
-                              : "bg-muted text-muted-foreground border"
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        {item.tagline}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          /* Setup & Submission Stage */
+          <div className="space-y-6 animate-in fade-in duration-200">
+            {/* Step 1: Roast Perspective */}
+            <Card>
+              <CardHeader className="pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    1. Choose Roast Voice
+                  </p>
+                  <span className="text-xs text-muted-foreground">
+                    All modes are unfiltered and brutal
+                  </span>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div
+                  className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                  role="radiogroup"
+                  aria-label="Roast voice"
+                >
+                  {ROAST_PERSONAS.map((item) => {
+                    const active = persona === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setPersona(item.id)}
+                        className={`text-left rounded-xl border p-4 transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          active
+                            ? "border-primary bg-muted/40 shadow-sm"
+                            : "border-border bg-background hover:bg-muted/25 hover:border-border/80"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <span className="font-semibold text-sm text-foreground">{item.label}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wide ${
+                              active
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-muted text-muted-foreground border"
+                            }`}
+                          >
+                            {item.badge}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          {item.tagline}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
 
-            {/* Step 2: Source Selector */}
-            <div className="bg-card border rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  2. Hand Over the Evidence
-                </h2>
-                <div className="inline-flex rounded-xl border bg-muted/40 p-1 gap-1">
+            {/* Step 2: Resume Input Card */}
+            <Card>
+              <CardHeader className="pb-0 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    2. Provide Resume
+                  </p>
+                  <span className="text-xs text-muted-foreground">PDF, saved profile, or text</span>
+                </div>
+
+                {/* Underline tab bar matching ProfileRoleNavbar */}
+                <nav
+                  aria-label="Resume source tabs"
+                  className="w-full border-b border-border flex items-center gap-6 overflow-x-auto"
+                >
                   <button
                     type="button"
                     onClick={() => setInputMode("upload")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
+                    aria-current={inputMode === "upload" ? "page" : undefined}
+                    className={`relative py-3 text-sm font-medium whitespace-nowrap transition-colors inline-flex items-center gap-2 border-b-2 -mb-px ${
                       inputMode === "upload"
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "border-primary text-foreground"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <FileUp className="w-3.5 h-3.5" />
+                    <FileUp className="w-4 h-4" />
                     <span>Upload PDF</span>
                   </button>
+
                   <button
                     type="button"
                     onClick={() => setInputMode("profile")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
+                    aria-current={inputMode === "profile" ? "page" : undefined}
+                    className={`relative py-3 text-sm font-medium whitespace-nowrap transition-colors inline-flex items-center gap-2 border-b-2 -mb-px ${
                       inputMode === "profile"
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "border-primary text-foreground"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <UserCheck className="w-3.5 h-3.5" />
+                    <UserCheck className="w-4 h-4" />
                     <span>Saved Profiles ({configuredRoleCount})</span>
                   </button>
+
                   <button
                     type="button"
                     onClick={() => setInputMode("text")}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
+                    aria-current={inputMode === "text" ? "page" : undefined}
+                    className={`relative py-3 text-sm font-medium whitespace-nowrap transition-colors inline-flex items-center gap-2 border-b-2 -mb-px ${
                       inputMode === "text"
-                        ? "bg-background text-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "border-primary text-foreground"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    <FileText className="w-3.5 h-3.5" />
+                    <FileText className="w-4 h-4" />
                     <span>Paste Text</span>
                   </button>
-                </div>
-              </div>
+                </nav>
+              </CardHeader>
 
-              {errorMsg && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-400">
-                  {errorMsg}
-                </div>
-              )}
+              <CardContent className="pt-6 space-y-5">
+                {errorMsg && (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                    {errorMsg}
+                  </div>
+                )}
 
-              {roasting ? (
-                <div className="rounded-2xl border border-orange-500/30 bg-orange-500/5 py-12 px-6 text-center space-y-4">
-                  <div className="mx-auto w-12 h-12 rounded-2xl bg-orange-500/15 text-orange-500 flex items-center justify-center">
-                    <Loader2 className="w-6 h-6 animate-spin" />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-semibold text-foreground">
-                      Preheating the roast oven...
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {ROAST_LOADING_LINES[loadingMsgIdx]}
-                    </p>
-                  </div>
-                </div>
-              ) : inputMode === "upload" ? (
-                <div className="space-y-4">
-                  <div
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
-                    }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={handleDrop}
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 sm:p-10 text-center transition-colors ${
-                      isDragging
-                        ? "border-orange-500 bg-orange-500/10"
-                        : "border-border hover:border-orange-500/50 hover:bg-muted/30"
-                    }`}
-                  >
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pdf,application/pdf"
-                      onChange={handleFileChange}
-                      className="hidden"
-                    />
-                    <div className="mx-auto w-12 h-12 rounded-xl bg-orange-500/10 text-orange-500 border border-orange-500/20 flex items-center justify-center mb-3">
-                      <FileUp className="w-6 h-6" />
+                {roasting ? (
+                  <div className="rounded-xl border border-dashed py-14 px-6 text-center space-y-3 bg-muted/20">
+                    <div className="mx-auto w-11 h-11 rounded-xl border bg-orange-500/10 text-orange-500 border-orange-500/20 flex items-center justify-center">
+                      <Loader2 className="w-5 h-5 animate-spin" />
                     </div>
-                    {selectedFile ? (
-                      <div className="space-y-1">
-                        <p className="font-semibold text-foreground">{selectedFile.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {(selectedFile.size / 1024).toFixed(1)} KB • Click to swap PDF
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        <p className="font-medium text-foreground">
-                          Drop your resume PDF here, or click to browse
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          PDF up to 10MB • Nothing inside is safe
-                        </p>
-                      </div>
-                    )}
+                    <div className="space-y-1">
+                      <p className="font-semibold text-sm text-foreground">
+                        Analyzing resume for roast material...
+                      </p>
+                      <p className="text-xs sm:text-sm text-muted-foreground">
+                        {ROAST_LOADING_LINES[loadingMsgIdx]}
+                      </p>
+                    </div>
                   </div>
-
-                  <div className="flex justify-end">
-                    <Button
-                      onClick={handleRoastPdf}
-                      disabled={!selectedFile}
-                      className="gap-2 bg-orange-600 hover:bg-orange-700 text-white"
+                ) : inputMode === "upload" ? (
+                  <div className="space-y-4">
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                      }}
+                      onDragLeave={() => setIsDragging(false)}
+                      onDrop={handleDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                      className={`group cursor-pointer rounded-xl border-2 border-dashed p-8 sm:p-10 text-center transition-all duration-150 ${
+                        isDragging
+                          ? "border-primary bg-muted/40"
+                          : "border-border hover:border-foreground/30 hover:bg-muted/25"
+                      }`}
                     >
-                      <Flame className="w-4 h-4" />
-                      <span>Incinerate This Resume</span>
-                    </Button>
-                  </div>
-                </div>
-              ) : inputMode === "profile" ? (
-                loadingProfiles ? (
-                  <div className="py-10 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Checking your saved profile tracks...</span>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {PROFILE_ROLE_OPTIONS.map((opt) => {
-                      const saved = profiles[opt.id];
-                      const ready = isRoleProfileConfigured(saved);
-                      const Icon = ROLE_ICONS[opt.id];
-                      return (
-                        <div
-                          key={opt.id}
-                          className="rounded-xl border bg-background p-4 flex flex-col justify-between gap-4"
-                        >
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="w-9 h-9 rounded-lg bg-orange-500/10 text-orange-500 border border-orange-500/20 flex items-center justify-center">
-                                <Icon className="w-4 h-4" />
-                              </span>
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                                  ready
-                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25"
-                                    : "bg-muted text-muted-foreground"
-                                }`}
-                              >
-                                {ready ? "Ready" : "Empty"}
-                              </span>
-                            </div>
-                            <h3 className="font-semibold text-sm text-foreground">{opt.label}</h3>
-                            <p className="text-xs text-muted-foreground">
-                              {ready
-                                ? saved?.resumeFileName || opt.description
-                                : "No resume saved for this track yet."}
-                            </p>
-                          </div>
-
-                          {ready ? (
-                            <Button
-                              size="sm"
-                              onClick={() => handleRoastProfile(opt.id)}
-                              className="w-full gap-1.5 bg-orange-600 hover:bg-orange-700 text-white"
-                            >
-                              <Flame className="w-3.5 h-3.5" />
-                              <span>Roast {opt.label}</span>
-                            </Button>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => navigate("/profile")}
-                              className="w-full"
-                            >
-                              Upload in Profile
-                            </Button>
-                          )}
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        onChange={handleFileChange}
+                        className="hidden"
+                      />
+                      <div className="mx-auto w-11 h-11 rounded-xl border bg-orange-500/10 text-orange-500 border-orange-500/20 flex items-center justify-center mb-3 transition-transform duration-200 group-hover:scale-105">
+                        <UploadCloud className="w-5 h-5" />
+                      </div>
+                      {selectedFile ? (
+                        <div className="space-y-1">
+                          <p className="font-medium text-sm text-foreground">{selectedFile.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {(selectedFile.size / 1024).toFixed(1)} KB • Click to choose another PDF
+                          </p>
                         </div>
-                      );
-                    })}
+                      ) : (
+                        <div className="space-y-1">
+                          <p className="font-medium text-sm text-foreground">
+                            Drop your resume PDF here, or click to browse
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            PDF up to 10MB • Parsed and shredded instantly
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex justify-end">
+                      <Button onClick={handleRoastPdf} disabled={!selectedFile}>
+                        <Flame className="w-4 h-4 text-orange-400" />
+                        <span>Roast This Resume</span>
+                      </Button>
+                    </div>
                   </div>
-                )
-              ) : (
-                <div className="space-y-4">
-                  <textarea
-                    value={pastedText}
-                    onChange={(e) => setPastedText(e.target.value)}
-                    rows={10}
-                    placeholder="Paste your entire resume here—summary, bloated bullet points, suspicious percentages, and all..."
-                    className="w-full rounded-xl border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-xs text-muted-foreground">
-                      {pastedText.trim().length} / 25,000 characters
-                    </span>
-                    <Button
-                      onClick={handleRoastText}
-                      disabled={pastedText.trim().length < 40}
-                      className="gap-2 bg-orange-600 hover:bg-orange-700 text-white"
-                    >
-                      <Flame className="w-4 h-4" />
-                      <span>Roast Pasted Text</span>
-                    </Button>
+                ) : inputMode === "profile" ? (
+                  loadingProfiles ? (
+                    <div className="py-12 text-center text-sm text-muted-foreground flex items-center justify-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Loading your saved profiles...</span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {PROFILE_ROLE_OPTIONS.map((opt) => {
+                        const saved = profiles[opt.id];
+                        const ready = isRoleProfileConfigured(saved);
+                        const Icon = ROLE_ICONS[opt.id];
+                        return (
+                          <div
+                            key={opt.id}
+                            className="rounded-xl border bg-background p-4 flex flex-col justify-between gap-4 transition-colors hover:border-border/80"
+                          >
+                            <div className="space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="w-9 h-9 rounded-lg bg-muted text-foreground border flex items-center justify-center">
+                                  <Icon className="w-4 h-4" />
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                                    ready
+                                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                      : "bg-muted text-muted-foreground"
+                                  }`}
+                                >
+                                  {ready ? "Ready" : "Not uploaded"}
+                                </span>
+                              </div>
+                              <div>
+                                <h3 className="font-semibold text-sm text-foreground">
+                                  {opt.label}
+                                </h3>
+                                <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
+                                  {ready
+                                    ? saved?.resumeFileName || opt.description
+                                    : "Upload this track's resume on your Profile page first."}
+                                </p>
+                              </div>
+                            </div>
+
+                            {ready ? (
+                              <Button
+                                size="sm"
+                                onClick={() => handleRoastProfile(opt.id)}
+                                className="w-full"
+                              >
+                                <Flame className="w-3.5 h-3.5 text-orange-400" />
+                                <span>Roast {opt.label}</span>
+                              </Button>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => navigate("/profile")}
+                                className="w-full"
+                              >
+                                Go to Profile
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )
+                ) : (
+                  <div className="space-y-4">
+                    <textarea
+                      value={pastedText}
+                      onChange={(e) => setPastedText(e.target.value)}
+                      rows={10}
+                      placeholder="Paste your entire resume text here—summary, experience bullets, projects, skills, and claims..."
+                      className={textareaClasses}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {pastedText.trim().length} / 25,000 characters
+                      </span>
+                      <Button
+                        onClick={handleRoastText}
+                        disabled={pastedText.trim().length < 40}
+                      >
+                        <Flame className="w-4 h-4 text-orange-400" />
+                        <span>Roast Pasted Text</span>
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>
