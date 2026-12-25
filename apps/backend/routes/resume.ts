@@ -154,17 +154,17 @@ router.post("/upload-resume", authenticateRequest, aiEndpointLimiter, uploadSing
     const parsedRole = ProfileRoleSchema.safeParse(rawRole);
     const interviewRole = parsedRole.success ? parsedRole.data : "SDE";
 
-      const rawBodyUserId =
-        typeof req.body?.userId === "string" ? req.body.userId.trim() : undefined;
-      const effectiveUserId =
-        req.auth?.userId ??
-        (rawBodyUserId && isValidUserId(rawBodyUserId) && !isAuthEnforcementEnabled()
-          ? rawBodyUserId
-          : null);
+    const rawBodyUserId =
+      typeof req.body?.userId === "string" ? req.body.userId.trim() : undefined;
+    const effectiveUserId =
+      req.auth?.userId ??
+      (rawBodyUserId && isValidUserId(rawBodyUserId) && !isAuthEnforcementEnabled()
+        ? rawBodyUserId
+        : null);
 
-      const interview = await prisma.interview.create({
-        data: {
-          userId: effectiveUserId,
+    const interview = await prisma.interview.create({
+      data: {
+        userId: effectiveUserId,
         role: interviewRole,
         name: enrichedResume.name || "Candidate",
         email: enrichedResume.email || null,
