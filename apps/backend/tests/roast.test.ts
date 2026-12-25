@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createApp } from "../app";
 import { setTestJwksOverride } from "../middleware/auth";
 import { buildResumeRoastPrompt } from "../prompts/roast.prompt";
+import { extractResumeSignals } from "../services/roast.signals";
 import {
   buildHeuristicRoast,
   roastResumeText,
@@ -39,10 +40,13 @@ SKILLS
 HTML, CSS, Git, VS Code, MS Word, React, Node.js, Python
 `;
 
-  it("builds a prompt explicitly forbidding polite resume coaching", () => {
-    const prompt = buildResumeRoastPrompt(sampleClicheResume, "STAFF_ENGINEER", "Brad.pdf");
+  it("builds a prompt explicitly forbidding polite coaching and banned cliché openers", () => {
+    const signals = extractResumeSignals(sampleClicheResume, "Brad.pdf");
+    const prompt = buildResumeRoastPrompt(sampleClicheResume, "STAFF_ENGINEER", "Brad.pdf", signals);
     expect(prompt).toContain("BRUTAL, SAVAGE, UNAPOLOGETIC");
-    expect(prompt).toContain("NEVER give polite, generic career advice");
+    expect(prompt).toContain("OPENING BURN CONSTITUTION");
+    expect(prompt).toContain("70% LinkedIn adjectives");
+    expect(prompt).toContain("CANDIDATE FINGERPRINT");
     expect(prompt).toContain("STAFF ENGINEER");
     expect(prompt).toContain("Brad.pdf");
   });
@@ -117,17 +121,57 @@ HTML, CSS, Git, VS Code, MS Word, React, Node.js, Python
     expect(text).toContain("Weather Chatbot");
   });
 
-  it("falls back cleanly in roastResumeText when GEMINI_API_KEY is unset", async () => {
+  it("generates distinct, resume-grounded openings across different candidates with zero canned clichés", async () => {
     const prevKey = process.env.GEMINI_API_KEY;
     process.env.GEMINI_API_KEY = "";
     try {
-      const roast = await roastResumeText({
+      const mlResume = `
+Ananya Sharma
+ananya.ml@gmail.com | github.com/ananyaml
+EDUCATION
+NIT Surathkal - B.Tech Computer Science (2021 - 2025) CGPA: 7.4
+EXPERIENCE
+Data Analyst Intern at FinEdge Analytics
+Assisted team with dashboards and reports for credit scoring workflows.
+PROJECTS
+RAG Financial Assistant - Built a chatbot using OpenAI API and Pinecone
+Weather Dashboard - Simple forecasting widget
+SKILLS
+Python, PyTorch, TensorFlow, Pandas, NumPy, Scikit-Learn, LangChain, Docker, FastAPI, PostgreSQL, MongoDB, Redis, Git, VS Code, Excel, Canva
+`;
+
+      const sdeRoast = await roastResumeText({
         text: sampleClicheResume,
-        sourceLabel: "CLI Test",
+        sourceLabel: "Brad_SDE.pdf",
         persona: "TIRED_RECRUITER",
       });
-      expect(roast.persona).toBe("TIRED_RECRUITER");
-      expect(roast.openingMonologue.toLowerCase()).toContain("recruiter");
+
+      const mlRoast = await roastResumeText({
+        text: mlResume,
+        sourceLabel: "Ananya_ML.pdf",
+        persona: "SCORCHED_EARTH",
+      });
+
+      const bannedPhrases = [
+        "70% linkedin adjectives",
+        "get hired in 30 days",
+        "main-character confidence",
+        "hostage ransom note",
+        "out of self-defense",
+        "really submitted",
+      ];
+
+      for (const roast of [sdeRoast, mlRoast]) {
+        const combined = `${roast.headline} ${roast.openingMonologue} ${roast.finalPartingShot}`.toLowerCase();
+        for (const banned of bannedPhrases) {
+          expect(combined).not.toContain(banned);
+        }
+      }
+
+      expect(sdeRoast.headline).not.toBe(mlRoast.headline);
+      expect(sdeRoast.openingMonologue).not.toBe(mlRoast.openingMonologue);
+      expect(sdeRoast.openingMonologue).toContain("450%");
+      expect(mlRoast.openingMonologue).toMatch(/RAG Financial Assistant|Weather Dashboard|Python|FinEdge/i);
     } finally {
       process.env.GEMINI_API_KEY = prevKey;
     }
