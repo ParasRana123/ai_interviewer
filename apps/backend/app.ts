@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import resumeRouter from "./routes/resume";
 import profileRouter from "./routes/profile";
+import roastRouter from "./routes/roast";
 import { createRateLimiter } from "./middleware/rateLimit";
 
 export function getAllowedOrigins(): string[] {
@@ -124,9 +125,9 @@ export function createApp() {
   app.get("/api/v1/health", healthHandler);
 
   // API Routes (Mounted on standard prefixes for proxy compatibility)
-  app.use("/api/v1", globalApiLimiter, resumeRouter, profileRouter);
-  app.use("/api", globalApiLimiter, resumeRouter, profileRouter);
-  app.use("/", globalApiLimiter, resumeRouter, profileRouter);
+  app.use("/api/v1", globalApiLimiter, resumeRouter, profileRouter, roastRouter);
+  app.use("/api", globalApiLimiter, resumeRouter, profileRouter, roastRouter);
+  app.use("/", globalApiLimiter, resumeRouter, profileRouter, roastRouter);
 
   // Express 5 compatible 404 handler
   app.use((_req, res) => {
