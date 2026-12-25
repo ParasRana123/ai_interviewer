@@ -28,12 +28,12 @@ const OPTIONS: HomeOption[] = [
     id: "roast",
     title: "Roast My Resume",
     description:
-      "Get brutally honest, no-filter feedback on what recruiters will really think when they skim your resume.",
+      "Brutal, sarcastic, zero-mercy comedic destruction of your weak bullets, buzzwords, and suspicious projects.",
     icon: Flame,
     accent: "hover:border-orange-500/50 hover:shadow-orange-500/10",
     iconBg: "bg-orange-500/10 text-orange-500 border-orange-500/20",
-    cta: "Roast it",
-    badge: "Coming soon",
+    cta: "Roast my resume",
+    path: "/roast",
   },
   {
     id: "improve",

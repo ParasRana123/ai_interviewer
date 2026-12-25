@@ -10,7 +10,7 @@ type NavItem = { label: string; to?: string };
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Home", to: "/" },
-  { label: "Roast My Resume" },
+  { label: "Roast My Resume", to: "/roast" },
   { label: "Improve My Resume" },
   { label: "AI Interview", to: "/ai-interview" },
   { label: "Profile", to: "/profile" },

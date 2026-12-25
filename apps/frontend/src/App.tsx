@@ -10,6 +10,7 @@ import { InterviewRoleSelect } from "./components/InterviewRoleSelect";
 import { RoleInterviewSetup } from "./components/RoleInterviewSetup";
 import { InterviewPreCheck } from "./components/InterviewPreCheck";
 import { InterviewHistory } from "./components/InterviewHistory";
+import { RoastResume } from "./components/RoastResume";
 import { Profile } from "./components/Profile";
 import { Result } from "./components/Result";
 import { Interview } from "./components/Interview";
@@ -86,6 +87,14 @@ export function App() {
                 element={
                   <ProtectedRoute>
                     <Profile />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/roast"
+                element={
+                  <ProtectedRoute>
+                    <RoastResume />
                   </ProtectedRoute>
                 }
               />
