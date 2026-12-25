@@ -304,7 +304,12 @@ export function extractResumeSignals(text: string, sourceLabel = "Uploaded Resum
   );
   const clicheCount = projectNames.filter((p) => CLICHE_PROJECT_REGEX.test(p)).length;
 
-  if (words.length < 110) {
+  if (
+    words.length < 65 &&
+    projectNames.length === 0 &&
+    rolesAndCompanies.length === 0 &&
+    metrics.length === 0
+  ) {
     dominantFlaw = "BARREN_SUBSTANCE";
   } else if (hasHighPercent && metrics.length >= 1) {
     dominantFlaw = "INFLATED_METRICS";
