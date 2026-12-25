@@ -297,6 +297,7 @@ export function Result() {
                 </span>
               )}
             </div>
+            <p className="text-xs text-slate-400 mt-1">Session ID: <span className="font-mono text-slate-300">{interviewId}</span></p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 mt-1.5">
               <span className="text-slate-200 font-medium">{displayRoleTitle}</span>
               {formattedDate && (
