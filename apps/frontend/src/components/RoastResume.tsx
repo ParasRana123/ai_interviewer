@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { useUser } from "@clerk/react";
 import { toast } from "sonner";
@@ -19,10 +19,10 @@ import {
   MessageSquareWarning,
   Mic,
   RotateCcw,
-  Skull,
   Terminal,
   UploadCloud,
   UserCheck,
+  X,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
@@ -43,13 +43,14 @@ import {
 import { ROAST_PERSONAS, type ResumeRoast, type RoastPersona } from "@/types/roast";
 
 type InputMode = "upload" | "profile" | "text";
+type ReportSectionTab = "all" | "lines" | "signals" | "sections";
 
 const ROAST_LOADING_LINES = [
-  "Scanning for inflated metrics and empty buzzwords...",
-  "Cross-examining your project titles against reality...",
-  "Counting how many generic claims are carrying the page...",
-  "Drafting an unfiltered hiring-committee postmortem...",
-  "Estimating recruiter skim time before rejection...",
+  "Auditing bullet points for inflated numbers and empty filler...",
+  "Cross-checking claimed stack against actual shipped projects...",
+  "Translating corporate buzzwords into plain engineering English...",
+  "Compiling hiring-committee red flags and section notes...",
+  "Measuring how fast a technical recruiter stops skimming...",
 ];
 
 const ROLE_ICONS: Record<ProfileRole, typeof Code2> = {
@@ -58,19 +59,39 @@ const ROLE_ICONS: Record<ProfileRole, typeof Code2> = {
   DATA_ENGINEER: Database,
 };
 
+const REPORT_TABS: Array<{ id: ReportSectionTab; label: string }> = [
+  { id: "all", label: "All Sections" },
+  { id: "lines", label: "Line-by-Line" },
+  { id: "signals", label: "Buzzwords & Flags" },
+  { id: "sections", label: "Section Breakdown" },
+];
+
 const textareaClasses =
-  "border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground ring-ring/10 dark:ring-ring/20 outline-ring/50 flex min-h-[220px] w-full rounded-lg border bg-background px-3.5 py-3 text-sm shadow-xs transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-1 disabled:cursor-not-allowed disabled:opacity-50";
+  "border-input placeholder:text-muted-foreground selection:bg-primary selection:text-primary-foreground ring-ring/10 dark:ring-ring/20 outline-ring/50 flex min-h-[210px] w-full rounded-lg border bg-background px-3.5 py-3 text-sm shadow-xs transition-[color,box-shadow] focus-visible:ring-4 focus-visible:outline-1 disabled:cursor-not-allowed disabled:opacity-50";
 
 function getSurvivalBarColor(score: number): string {
   if (score <= 25) return "bg-rose-500";
-  if (score <= 55) return "bg-orange-500";
+  if (score <= 55) return "bg-amber-500";
   return "bg-emerald-500";
+}
+
+function getSurvivalLabel(score: number): string {
+  if (score <= 20) return "Critical Risk";
+  if (score <= 45) return "Low Odds";
+  if (score <= 70) return "Borderline";
+  return "Competitive";
 }
 
 function getCringeBarColor(cringe: number): string {
   if (cringe >= 75) return "bg-rose-500";
-  if (cringe >= 50) return "bg-orange-500";
-  return "bg-amber-500";
+  if (cringe >= 50) return "bg-amber-500";
+  return "bg-emerald-500";
+}
+
+function getCringeLabel(cringe: number): string {
+  if (cringe >= 75) return "Severe Fluff";
+  if (cringe >= 50) return "Elevated";
+  return "Controlled";
 }
 
 export function RoastResume() {
@@ -80,6 +101,7 @@ export function RoastResume() {
 
   const [persona, setPersona] = useState<RoastPersona>("SCORCHED_EARTH");
   const [inputMode, setInputMode] = useState<InputMode>("upload");
+  const [reportTab, setReportTab] = useState<ReportSectionTab>("all");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pastedText, setPastedText] = useState("");
@@ -131,6 +153,11 @@ export function RoastResume() {
     [profiles]
   );
 
+  const selectedPersonaMeta = useMemo(
+    () => ROAST_PERSONAS.find((p) => p.id === persona) ?? ROAST_PERSONAS[0]!,
+    [persona]
+  );
+
   function validateAndPickFile(file: File | undefined) {
     if (!file) return;
     const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
@@ -156,6 +183,20 @@ export function RoastResume() {
     validateAndPickFile(e.dataTransfer.files?.[0]);
   }
 
+  function handleDropzoneKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      fileInputRef.current?.click();
+    }
+  }
+
+  function clearSelectedFile() {
+    setSelectedFile(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
   async function handleRoastPdf() {
     if (!selectedFile) {
       toast.error("Pick a PDF resume first so the AI has someone to roast.");
@@ -166,6 +207,7 @@ export function RoastResume() {
     try {
       const result = await roastUploadedPdf(selectedFile, persona);
       setRoast(result);
+      setReportTab("all");
     } catch (err: any) {
       const msg = extractApiErrorMessage(err, "Failed to roast uploaded resume.");
       setErrorMsg(msg);
@@ -185,6 +227,7 @@ export function RoastResume() {
     try {
       const result = await roastSavedProfile(user.id, role, persona);
       setRoast(result);
+      setReportTab("all");
     } catch (err: any) {
       const msg = extractApiErrorMessage(err, "Failed to roast saved profile.");
       setErrorMsg(msg);
@@ -205,6 +248,7 @@ export function RoastResume() {
     try {
       const result = await roastRawResumeText(trimmed, persona, "Pasted Resume");
       setRoast(result);
+      setReportTab("all");
     } catch (err: any) {
       const msg = extractApiErrorMessage(err, "Failed to roast pasted resume text.");
       setErrorMsg(msg);
@@ -244,14 +288,15 @@ export function RoastResume() {
     setRoast(null);
     setErrorMsg(null);
     setCopied(false);
+    setReportTab("all");
   }
 
   const activePersonaMeta = ROAST_PERSONAS.find((p) => p.id === (roast?.persona ?? persona));
 
   return (
     <div className="min-h-[calc(100vh-4rem)] w-full px-4 sm:px-6 py-8 sm:py-10">
-      <div className="mx-auto max-w-5xl space-y-6 pb-12">
-        {/* Top Navigation Row */}
+      <div className="mx-auto max-w-4xl space-y-6 pb-12">
+        {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/"
@@ -261,45 +306,44 @@ export function RoastResume() {
             <span>Back to Home</span>
           </Link>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
-            <Flame className="w-3.5 h-3.5" />
-            <span>Unfiltered Resume Roast</span>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-muted text-muted-foreground border">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+            <span>Unfiltered AI Critique</span>
           </span>
         </div>
 
-        {/* Page Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4 border-b pb-6">
-          <div className="w-12 h-12 rounded-xl border bg-orange-500/10 text-orange-500 border-orange-500/20 flex items-center justify-center shrink-0">
-            <Flame className="w-6 h-6" />
-          </div>
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Roast My Resume
-            </h1>
-            <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
-              Skip the polite HR advice. Submit your resume for a sharp, unforgiving breakdown of
-              every weak bullet, hollow buzzword, and questionable project claim.
-            </p>
-          </div>
+        {/* Page Title */}
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+            Resume Roast
+          </h1>
+          <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
+            No generic formatting tips or polite encouragement. Submit a resume to get a sharp,
+            candid breakdown of weak bullets, empty buzzwords, and suspicious project claims.
+          </p>
         </div>
 
         {roast ? (
-          /* Roast Output Stage */
+          /* Roast Report Stage */
           <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            {/* Utility Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-sm">
+            {/* Report Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="px-2.5 py-1 rounded-md bg-muted font-medium text-foreground">
                   {roast.sourceLabel}
                 </span>
-                <span className="px-2.5 py-1 rounded-md bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 font-medium">
+                <span className="px-2.5 py-1 rounded-md border bg-background text-muted-foreground font-medium">
                   {activePersonaMeta?.label ?? roast.persona}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" onClick={handleCopyRoast}>
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <ClipboardCopy className="w-3.5 h-3.5" />}
+                  {copied ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                  ) : (
+                    <ClipboardCopy className="w-3.5 h-3.5" />
+                  )}
                   <span>{copied ? "Copied" : "Copy"}</span>
                 </Button>
                 <Button variant="outline" size="sm" onClick={handleDownloadRoast}>
@@ -308,206 +352,257 @@ export function RoastResume() {
                 </Button>
                 <Button size="sm" onClick={resetRoast}>
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Roast Another</span>
+                  <span>New Roast</span>
                 </Button>
               </div>
             </div>
 
-            {/* Primary Verdict & Opening Burn Card */}
+            {/* Split Scorecard & Opening Burn Dossier */}
             <Card className="overflow-hidden">
-              <CardHeader className="space-y-4 pb-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                    <Skull className="w-3.5 h-3.5" />
-                    <span>{roast.verdictBadge}</span>
-                  </span>
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    Roast Verdict
-                  </span>
-                </div>
-
-                <CardTitle className="text-xl sm:text-2xl leading-snug">
-                  {roast.headline}
-                </CardTitle>
-
-                {/* Metrics Strip */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                  <div className="rounded-lg border bg-muted/30 p-3.5 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-muted-foreground">ATS Survival Odds</span>
-                      <span className="font-semibold tabular-nums text-foreground">
-                        {roast.survivalScore}%
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${getSurvivalBarColor(roast.survivalScore)}`}
-                        style={{ width: `${roast.survivalScore}%` }}
-                      />
-                    </div>
+              <div className="grid grid-cols-1 md:grid-cols-12">
+                {/* Left Narrative Column */}
+                <div className="md:col-span-8 p-6 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-muted text-foreground border">
+                      <Flame className="w-3.5 h-3.5 text-orange-500" />
+                      <span>{roast.verdictBadge}</span>
+                    </span>
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Opening Assessment
+                    </span>
                   </div>
 
-                  <div className="rounded-lg border bg-muted/30 p-3.5 space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-muted-foreground">
-                        Fluff &amp; Buzzword Index
-                      </span>
-                      <span className="font-semibold tabular-nums text-foreground">
-                        {roast.cringeMeter}%
-                      </span>
-                    </div>
-                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${getCringeBarColor(roast.cringeMeter)}`}
-                        style={{ width: `${roast.cringeMeter}%` }}
-                      />
+                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-snug">
+                    {roast.headline}
+                  </h2>
+
+                  <div className="border-t pt-4 space-y-3">
+                    <div className="space-y-3 text-sm sm:text-[15px] text-foreground/90 leading-relaxed whitespace-pre-line">
+                      {roast.openingMonologue}
                     </div>
                   </div>
                 </div>
-              </CardHeader>
 
-              <CardContent className="border-t pt-5 space-y-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Opening Burn
-                </p>
-                <div className="space-y-3 text-sm sm:text-[15px] text-foreground/90 leading-relaxed whitespace-pre-line">
-                  {roast.openingMonologue}
+                {/* Right Telemetry Column */}
+                <div className="md:col-span-4 border-t md:border-t-0 md:border-l bg-muted/25 p-6 flex flex-col justify-between gap-6">
+                  <div className="space-y-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Screening Metrics
+                    </p>
+
+                    <div className="space-y-2">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          ATS Survival Odds
+                        </span>
+                        <span className="text-xs font-medium text-foreground">
+                          {getSurvivalLabel(roast.survivalScore)}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                          {roast.survivalScore}
+                        </span>
+                        <span className="text-xs text-muted-foreground">/ 100</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${getSurvivalBarColor(roast.survivalScore)}`}
+                          style={{ width: `${roast.survivalScore}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 pt-2 border-t border-border/60">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-xs font-medium text-muted-foreground">
+                          Fluff &amp; Buzzword Index
+                        </span>
+                        <span className="text-xs font-medium text-foreground">
+                          {getCringeLabel(roast.cringeMeter)}
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                          {roast.cringeMeter}
+                        </span>
+                        <span className="text-xs text-muted-foreground">/ 100</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${getCringeBarColor(roast.cringeMeter)}`}
+                          style={{ width: `${roast.cringeMeter}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-border/60 pt-4 flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{roast.lineByLineCrimeScene.length} flagged lines</span>
+                    <span>{roast.redFlags.length} red flags</span>
+                  </div>
                 </div>
-              </CardContent>
+              </div>
             </Card>
+
+            {/* Section View Filter Bar */}
+            <nav
+              aria-label="Roast report sections"
+              className="w-full border-b border-border flex items-center gap-6 overflow-x-auto"
+            >
+              {REPORT_TABS.map((tab) => {
+                const active = reportTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setReportTab(tab.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`relative py-2.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2 -mb-px ${
+                      active
+                        ? "border-primary text-foreground"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
 
             {/* Line-by-Line Crime Scene */}
-            <Card>
-              <CardHeader className="pb-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center shrink-0">
-                    <Terminal className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-base">Line-by-Line Crime Scene</CardTitle>
-                    <CardDescription>
-                      Exact lines, boasts, and phrasing pulled straight from the evidence
-                    </CardDescription>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="divide-y divide-border pt-0">
-                {roast.lineByLineCrimeScene.map((item, idx) => (
-                  <div
-                    key={`${item.crime}-${idx}`}
-                    className="py-4 first:pt-2 last:pb-0 space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-mono text-muted-foreground">
-                        #{String(idx + 1).padStart(2, "0")}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
-                        {item.crime}
-                      </span>
-                    </div>
-                    <blockquote className="border-l-2 border-orange-500/50 pl-3.5 py-0.5 font-mono text-xs sm:text-sm text-muted-foreground">
-                      &ldquo;{item.quote}&rdquo;
-                    </blockquote>
-                    <p className="text-sm text-foreground leading-relaxed">{item.burn}</p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            {/* Buzzword Translator + Red Flags */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {(reportTab === "all" || reportTab === "lines") && (
               <Card>
-                <CardHeader className="pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-500 border border-orange-500/20 flex items-center justify-center shrink-0">
-                      <MessageSquareWarning className="w-4 h-4" />
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <Terminal className="w-4 h-4 text-muted-foreground" />
+                      <CardTitle className="text-base">Line-by-Line Audit</CardTitle>
                     </div>
-                    <div>
-                      <CardTitle className="text-base">Buzzword-to-English</CardTitle>
-                      <CardDescription>What you wrote vs. what reviewers read</CardDescription>
-                    </div>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {roast.lineByLineCrimeScene.length} entries
+                    </span>
                   </div>
+                  <CardDescription>
+                    Specific claims, bullets, and metrics pulled verbatim from your resume
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="divide-y divide-border pt-0">
-                  {roast.buzzwordGraveyard.map((item, idx) => (
+                  {roast.lineByLineCrimeScene.map((item, idx) => (
                     <div
-                      key={`${item.phrase}-${idx}`}
-                      className="py-3 first:pt-1 last:pb-0 space-y-1"
+                      key={`${item.crime}-${idx}`}
+                      className="py-4 first:pt-2 last:pb-0 space-y-2.5"
                     >
-                      <div className="text-xs font-semibold text-foreground">
-                        &ldquo;{item.phrase}&rdquo;
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-mono text-muted-foreground">
+                          {String(idx + 1).padStart(2, "0")}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                          {item.crime}
+                        </span>
                       </div>
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        {item.translation}
-                      </p>
+                      <blockquote className="rounded-r-md border-l-2 border-foreground/25 bg-muted/30 px-3.5 py-2 font-mono text-xs sm:text-sm text-muted-foreground">
+                        &ldquo;{item.quote}&rdquo;
+                      </blockquote>
+                      <p className="text-sm text-foreground/90 leading-relaxed">{item.burn}</p>
                     </div>
                   ))}
                 </CardContent>
               </Card>
+            )}
 
-              <Card>
-                <CardHeader className="pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-500 border border-rose-500/20 flex items-center justify-center shrink-0">
-                      <AlertTriangle className="w-4 h-4" />
+            {/* Buzzword Translator + Red Flags */}
+            {(reportTab === "all" || reportTab === "signals") && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center gap-2">
+                      <MessageSquareWarning className="w-4 h-4 text-muted-foreground" />
+                      <CardTitle className="text-base">Buzzword Translation</CardTitle>
                     </div>
-                    <div>
+                    <CardDescription>Phrasing on the page vs. reviewer takeaway</CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="divide-y divide-border">
+                      {roast.buzzwordGraveyard.map((item, idx) => (
+                        <div
+                          key={`${item.phrase}-${idx}`}
+                          className="py-3 first:pt-1 last:pb-0 space-y-1"
+                        >
+                          <div className="text-xs font-semibold text-foreground">
+                            &ldquo;{item.phrase}&rdquo;
+                          </div>
+                          <p className="text-sm text-muted-foreground leading-relaxed">
+                            {item.translation}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-muted-foreground" />
                       <CardTitle className="text-base">Interviewer Red Flags</CardTitle>
-                      <CardDescription>Triggers likely to derail screening calls</CardDescription>
                     </div>
-                  </div>
+                    <CardDescription>Issues likely to surface during screening</CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <ul className="divide-y divide-border">
+                      {roast.redFlags.map((flag, idx) => (
+                        <li
+                          key={idx}
+                          className="py-3 first:pt-1 last:pb-0 flex items-start gap-3 text-sm text-foreground/90 leading-relaxed"
+                        >
+                          <span className="mt-0.5 w-5 h-5 rounded-md bg-muted text-muted-foreground font-mono text-[11px] font-semibold flex items-center justify-center shrink-0">
+                            {idx + 1}
+                          </span>
+                          <span>{flag}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Section-by-Section Breakdown */}
+            {(reportTab === "all" || reportTab === "sections") && (
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Section-by-Section Critique</CardTitle>
+                  <CardDescription>
+                    Targeted teardown across the individual parts of your resume
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0">
-                  <ul className="divide-y divide-border">
-                    {roast.redFlags.map((flag, idx) => (
-                      <li
-                        key={idx}
-                        className="py-3 first:pt-1 last:pb-0 flex items-start gap-3 text-sm text-foreground/90 leading-relaxed"
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {roast.sectionRoasts.map((sec, idx) => (
+                      <div
+                        key={`${sec.section}-${idx}`}
+                        className="rounded-xl border bg-muted/20 p-4 space-y-2 transition-colors hover:bg-muted/35"
                       >
-                        <span className="mt-0.5 w-5 h-5 rounded-md bg-muted text-muted-foreground font-mono text-[11px] font-semibold flex items-center justify-center shrink-0">
-                          {idx + 1}
-                        </span>
-                        <span>{flag}</span>
-                      </li>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-sm text-foreground">
+                            {sec.section}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-background text-muted-foreground border">
+                            {sec.verdict}
+                          </span>
+                        </div>
+                        <p className="text-sm text-muted-foreground leading-relaxed">{sec.roast}</p>
+                      </div>
                     ))}
-                  </ul>
+                  </div>
                 </CardContent>
               </Card>
-            </div>
-
-            {/* Section-by-Section Demolition */}
-            <Card>
-              <CardHeader className="pb-4">
-                <CardTitle className="text-base">Section-by-Section Breakdown</CardTitle>
-                <CardDescription>
-                  Focused critiques across individual areas of your resume
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {roast.sectionRoasts.map((sec, idx) => (
-                    <div
-                      key={`${sec.section}-${idx}`}
-                      className="rounded-xl border bg-muted/20 p-4 space-y-2 transition-colors hover:bg-muted/35"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-sm text-foreground">
-                          {sec.section}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground border">
-                          {sec.verdict}
-                        </span>
-                      </div>
-                      <p className="text-sm text-muted-foreground leading-relaxed">{sec.roast}</p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            )}
 
             {/* Closing Parting Shot & Next Step Card */}
-            <div className="bg-card border rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-              <div className="space-y-1.5">
+            <div className="bg-card border rounded-xl p-5 sm:p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="space-y-1">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Parting Shot
                 </p>
@@ -527,25 +622,24 @@ export function RoastResume() {
             </div>
           </div>
         ) : (
-          /* Setup & Submission Stage */
+          /* Unified Submission Workspace */
           <div className="space-y-6 animate-in fade-in duration-200">
-            {/* Step 1: Roast Perspective */}
-            <Card>
-              <CardHeader className="pb-4">
+            <Card className="overflow-hidden">
+              {/* Compact Segmented Critique Lens Selector */}
+              <div className="p-5 sm:p-6 border-b bg-muted/15 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    1. Choose Roast Voice
-                  </p>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Critique Lens
+                  </span>
                   <span className="text-xs text-muted-foreground">
-                    All modes are unfiltered and brutal
+                    {selectedPersonaMeta.tagline}
                   </span>
                 </div>
-              </CardHeader>
-              <CardContent className="pt-0">
+
                 <div
-                  className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-2"
                   role="radiogroup"
-                  aria-label="Roast voice"
+                  aria-label="Roast lens"
                 >
                   {ROAST_PERSONAS.map((item) => {
                     const active = persona === item.id;
@@ -556,47 +650,32 @@ export function RoastResume() {
                         role="radio"
                         aria-checked={active}
                         onClick={() => setPersona(item.id)}
-                        className={`text-left rounded-xl border p-4 transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        className={`py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-medium border transition-all flex items-center justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           active
-                            ? "border-primary bg-muted/40 shadow-sm"
-                            : "border-border bg-background hover:bg-muted/25 hover:border-border/80"
+                            ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                            : "bg-background text-muted-foreground border-border hover:text-foreground hover:bg-muted/40"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <span className="font-semibold text-sm text-foreground">{item.label}</span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wide ${
-                              active
-                                ? "bg-primary text-primary-foreground"
-                                : "bg-muted text-muted-foreground border"
-                            }`}
-                          >
-                            {item.badge}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          {item.tagline}
-                        </p>
+                        <span>{item.label}</span>
+                        <span
+                          className={`text-[10px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                            active
+                              ? "bg-primary-foreground/15 text-primary-foreground"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
-              </CardContent>
-            </Card>
+              </div>
 
-            {/* Step 2: Resume Input Card */}
-            <Card>
-              <CardHeader className="pb-0 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    2. Provide Resume
-                  </p>
-                  <span className="text-xs text-muted-foreground">PDF, saved profile, or text</span>
-                </div>
-
-                {/* Underline tab bar matching ProfileRoleNavbar */}
+              {/* Source Mode Underline Tabs (matching ProfileRoleNavbar) */}
+              <div className="px-5 sm:px-6 pt-2">
                 <nav
-                  aria-label="Resume source tabs"
+                  aria-label="Resume input method"
                   className="w-full border-b border-border flex items-center gap-6 overflow-x-auto"
                 >
                   <button
@@ -641,9 +720,9 @@ export function RoastResume() {
                     <span>Paste Text</span>
                   </button>
                 </nav>
-              </CardHeader>
+              </div>
 
-              <CardContent className="pt-6 space-y-5">
+              <CardContent className="p-5 sm:p-6 space-y-5">
                 {errorMsg && (
                   <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                     {errorMsg}
@@ -652,12 +731,12 @@ export function RoastResume() {
 
                 {roasting ? (
                   <div className="rounded-xl border border-dashed py-14 px-6 text-center space-y-3 bg-muted/20">
-                    <div className="mx-auto w-11 h-11 rounded-xl border bg-orange-500/10 text-orange-500 border-orange-500/20 flex items-center justify-center">
+                    <div className="mx-auto w-11 h-11 rounded-xl border bg-background text-foreground flex items-center justify-center shadow-xs">
                       <Loader2 className="w-5 h-5 animate-spin" />
                     </div>
                     <div className="space-y-1">
                       <p className="font-semibold text-sm text-foreground">
-                        Analyzing resume for roast material...
+                        Generating Resume Critique
                       </p>
                       <p className="text-xs sm:text-sm text-muted-foreground">
                         {ROAST_LOADING_LINES[loadingMsgIdx]}
@@ -666,7 +745,17 @@ export function RoastResume() {
                   </div>
                 ) : inputMode === "upload" ? (
                   <div className="space-y-4">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
                     <div
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={handleDropzoneKeyDown}
                       onDragOver={(e) => {
                         e.preventDefault();
                         setIsDragging(true);
@@ -674,45 +763,53 @@ export function RoastResume() {
                       onDragLeave={() => setIsDragging(false)}
                       onDrop={handleDrop}
                       onClick={() => fileInputRef.current?.click()}
-                      className={`group cursor-pointer rounded-xl border-2 border-dashed p-8 sm:p-10 text-center transition-all duration-150 ${
+                      className={`group cursor-pointer rounded-xl border-2 border-dashed p-8 sm:p-10 text-center transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                         isDragging
                           ? "border-primary bg-muted/40"
                           : "border-border hover:border-foreground/30 hover:bg-muted/25"
                       }`}
                     >
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept=".pdf,application/pdf"
-                        onChange={handleFileChange}
-                        className="hidden"
-                      />
-                      <div className="mx-auto w-11 h-11 rounded-xl border bg-orange-500/10 text-orange-500 border-orange-500/20 flex items-center justify-center mb-3 transition-transform duration-200 group-hover:scale-105">
+                      <div className="mx-auto w-11 h-11 rounded-xl border bg-background text-foreground shadow-xs flex items-center justify-center mb-3 transition-transform duration-200 group-hover:scale-105">
                         <UploadCloud className="w-5 h-5" />
                       </div>
-                      {selectedFile ? (
-                        <div className="space-y-1">
-                          <p className="font-medium text-sm text-foreground">{selectedFile.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {(selectedFile.size / 1024).toFixed(1)} KB • Click to choose another PDF
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="space-y-1">
-                          <p className="font-medium text-sm text-foreground">
-                            Drop your resume PDF here, or click to browse
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            PDF up to 10MB • Parsed and shredded instantly
-                          </p>
-                        </div>
-                      )}
+                      <div className="space-y-1">
+                        <p className="font-medium text-sm text-foreground">
+                          {selectedFile
+                            ? "Click or drop another PDF to replace"
+                            : "Drop your resume PDF here, or click to browse"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Supports text-based PDFs up to 10MB
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="flex justify-end">
+                    {selectedFile && (
+                      <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-3.5 py-2.5 text-sm">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
+                          <span className="font-medium text-foreground truncate">
+                            {selectedFile.name}
+                          </span>
+                          <span className="text-xs text-muted-foreground tabular-nums shrink-0">
+                            {(selectedFile.size / 1024).toFixed(1)} KB
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={clearSelectedFile}
+                          className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                          aria-label="Remove selected file"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="flex justify-end pt-1">
                       <Button onClick={handleRoastPdf} disabled={!selectedFile}>
                         <Flame className="w-4 h-4 text-orange-400" />
-                        <span>Roast This Resume</span>
+                        <span>Run Resume Roast</span>
                       </Button>
                     </div>
                   </div>
@@ -731,7 +828,7 @@ export function RoastResume() {
                         return (
                           <div
                             key={opt.id}
-                            className="rounded-xl border bg-background p-4 flex flex-col justify-between gap-4 transition-colors hover:border-border/80"
+                            className="rounded-xl border bg-background p-4 flex flex-col justify-between gap-4 transition-colors hover:border-foreground/25"
                           >
                             <div className="space-y-2.5">
                               <div className="flex items-center justify-between gap-2">
@@ -745,7 +842,7 @@ export function RoastResume() {
                                       : "bg-muted text-muted-foreground"
                                   }`}
                                 >
-                                  {ready ? "Ready" : "Not uploaded"}
+                                  {ready ? "Configured" : "Empty"}
                                 </span>
                               </div>
                               <div>
@@ -755,7 +852,7 @@ export function RoastResume() {
                                 <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                                   {ready
                                     ? saved?.resumeFileName || opt.description
-                                    : "Upload this track's resume on your Profile page first."}
+                                    : "Upload a resume for this role on your Profile page first."}
                                 </p>
                               </div>
                             </div>
@@ -789,26 +886,57 @@ export function RoastResume() {
                     <textarea
                       value={pastedText}
                       onChange={(e) => setPastedText(e.target.value)}
-                      rows={10}
-                      placeholder="Paste your entire resume text here—summary, experience bullets, projects, skills, and claims..."
+                      rows={9}
+                      placeholder="Paste your resume text here—summary, work experience bullets, projects, skills, and achievements..."
                       className={textareaClasses}
                     />
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {pastedText.trim().length} / 25,000 characters
-                      </span>
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
+                        <span>{pastedText.trim().length} / 25,000 characters</span>
+                        {pastedText.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setPastedText("")}
+                            className="text-muted-foreground hover:text-foreground underline underline-offset-2"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
                       <Button
                         onClick={handleRoastText}
                         disabled={pastedText.trim().length < 40}
                       >
                         <Flame className="w-4 h-4 text-orange-400" />
-                        <span>Roast Pasted Text</span>
+                        <span>Run Resume Roast</span>
                       </Button>
                     </div>
                   </div>
                 )}
               </CardContent>
             </Card>
+
+            {/* Quiet Feature Breakdown Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+              <div className="rounded-xl border bg-card/60 p-4 space-y-1">
+                <p className="text-xs font-semibold text-foreground">Line-by-Line Audit</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Flags weak verbs, unverified metrics, and hollow bullet points verbatim.
+                </p>
+              </div>
+              <div className="rounded-xl border bg-card/60 p-4 space-y-1">
+                <p className="text-xs font-semibold text-foreground">Buzzword Translation</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Decodes exaggerated claims into what engineers and recruiters actually infer.
+                </p>
+              </div>
+              <div className="rounded-xl border bg-card/60 p-4 space-y-1">
+                <p className="text-xs font-semibold text-foreground">Section Teardown</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Evaluates experience, project originality, and skill credibility together.
+                </p>
+              </div>
+            </div>
           </div>
         )}
       </div>
